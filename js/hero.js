@@ -433,7 +433,7 @@ const HERO = (() => {
     if (divine(def, CH, C)) return true;
     const { torso, ud } = C, [shL, shR] = ud.arms, [elL, elR] = ud.elbows, [knL, knR] = ud.knees;
     const kit = CH.kit, M = (METAL[CH.metal] || METAL.steel)(), GOLD = METAL.gold(), DARK = METAL.dark();
-    const main = pal(CH.top), sub = pal(CH.bottom ?? CH.top), acc = pal(CH.accent, CH.accent), leather = pal(0x5a3a26, 0xb08058), leatherD = pal(0x2e2018, 0x7a5a40);
+    const main = pal(CH.top), sub = pal(CH.bottom ?? CH.top), acc = pal(CH.accent, CH.accent), leather = CH.leather != null ? pal(CH.leather) : pal(0x5a3a26, 0xb08058), leatherD = CH.leatherD != null ? pal(CH.leatherD) : pal(0x2e2018, 0x7a5a40);
     const trimP = CH.metal === "gold" || kit === "god" ? GOLD : CH.metal === "bronze" ? METAL.bronze() : M;
     const glow = (hex, k = 1.6) => C.mk(hex, 0.2, { emissive: lin(hex), emissiveIntensity: k });
     const gem = (parent, x, y, z, s = 1, hex = CH.accent) => { const g = C.put(gemGeo(), glow(hex), x, y, z, parent); g.scale.setScalar(s); return g; };

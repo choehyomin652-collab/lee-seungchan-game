@@ -75,7 +75,7 @@ const OUTFITS = {
   "임시온": { type: "jersey", top: 0xd8e83a, bottom: 0x1e2126, accent: 0x1e2126, num: "1", sleeve: "long", socks: 0xd8e83a },
   "이다연": { type: "uniform", top: 0x2a3550, bottom: 0x8a2a44, accent: 0xff7aa8 },
   "김예균": { type: "hoodie", top: 0x2a7a78, bottom: 0x2b303b, accent: 0x7ff0e0 },
-  "최윤서": { type: "track", top: 0x2a8a6a, accent: 0xf4f4f4 },
+  "최윤서": { type: "track", top: 0xf4f4f4, bottom: 0xf4f4f4, accent: 0xb8c4d4 },
   "박현호": { type: "varsity", top: 0xb8323a, bottom: 0x3c5a86, accent: 0xf2e6c8 },
   "조하윤": { type: "hoodie", top: 0x1a1a22, bottom: 0x1a1a22, accent: 0x3fd8ff },
   "박희찬": { type: "jersey", top: 0xc8102e, bottom: 0xf4f4f4, accent: 0xf4f4f4, num: "7", socks: 0xc8102e },
@@ -113,7 +113,7 @@ const LOOKS = {
   "임시온": { hair: "side", hc: 0x2a1d15, skin: 1, tall: 1.06, wide: 1.12, mouth: "smile", acc: [["cap", 0x2b303b, "", 0xd8e83a]] },
   "이다연": { hair: "long", hc: 0x2a1a14, skin: 1, tall: 0.94, wide: 0.92, mouth: "grin", acc: [["headband", 0xff4d8a], ["blush"], ["wristband", 0xff4d8a]] },
   "김예균": { hair: "messy", hc: 0x1a1a1a, tip: 0x3fd8c8, skin: 0, tall: 1.03, wide: 1.08, mouth: "smile", acc: [["sweatband", 0x7ff0e0], ["pendant", 0x7ff0e0], ["wristband", 0x7ff0e0], ["backprint", "✦", 0x7ff0e0]] },
-  "최윤서": { hair: "wavy", hc: 0x1c1612, skin: 2, tall: 1.03, wide: 1.08, mouth: "pout", brow: 1.2, acc: [["sweatband", 0xf4f4f4], ["armband", 0x2a8a6a]] },
+  "최윤서": { hair: "wavy", hc: 0x1c1612, skin: 2, tall: 1.03, wide: 1.08, mouth: "pout", brow: 1.2, acc: [["sweatband", 0xf4f4f4], ["armband", 0xf4f4f4]] },
   "박현호": { hair: "side", hc: 0x3a291c, skin: 2, tall: 0.98, wide: 1.0, eye: 1.08, mouth: "grin", acc: [["whistle"]] },
   "조하윤": { hair: "bowl", hc: 0x101014, tip: 0x3fd8ff, skin: 0, tall: 0.97, wide: 0.92, mouth: "flat", acc: [["glasses", "tint", 0x3fd8ff], ["backprint", "GG", 0x3fd8ff]] },
   "박희찬": { hair: "wavy", hc: 0x2a1d15, skin: 1, tall: 1.03, wide: 0.99, mouth: "smile", acc: [["headband", 0x101010], ["glasses", "rimless", 0xcfd8e0], ["armband", 0xf4f4f4]] },
@@ -130,7 +130,8 @@ const LOOKS = {
 // kit: guard(판금 기사) warrior(전사) ranger(사냥꾼) mage(마법사) bard(음유시인) god(신) monk(무도가) assassin(암살자) juggernaut(중갑 전사)
 // head: helm(투구) horned(뿔 투구) hood(두건) circlet(머리띠 관) mask(복면) visor(빛나는 눈가리개) crown(왕관) band(머리 끈) none
 // weapon: sword blades greataxe hammer bow crossbow rifle tome shield bo quill gauntlets horn astrolabe abyssorb spear crystalstaff sunstaff pizzabox(피자 상자) mawshield(포크 + 이빨 방패)
-// metal: steel gold dark bronze, scar: 1 이면 볼에 흉터, paint: 얼굴 문양 색
+// leather / leatherD: 가죽 갑옷 색 / 끈·부츠 색 (없으면 갈색)
+// metal: steel gold dark bronze silver, scar: 1 이면 볼에 흉터, paint: 얼굴 문양 색
 const CHAMPS = {
   "이승찬": { title: "새벽빛 사제", kit: "bard", top: 0xd88a34, bottom: 0x5a3e26, accent: 0xfff0c0, metal: "gold", hair: "curly", hc: 0x6b4226, skin: 2, head: "circlet", weapon: "sunstaff", coat: 1 },
   "이현": { title: "진홍 질주검", kit: "warrior", top: 0xa82830, bottom: 0x2a1a1c, accent: 0xff6a3a, metal: "dark", hair: "spiky", hc: 0x16110e, tip: 0xc8323a, skin: 1, head: "band", weapon: "blades", paint: 0xc8323a },
@@ -144,7 +145,7 @@ const CHAMPS = {
   "윤동욱": { title: "음양 무도가", kit: "monk", top: 0xf0ece0, bottom: 0x1a1a1e, accent: 0x111111, metal: "bronze", hair: "mohawk", hc: 0x141414, skin: 1, head: "band", weapon: "bo" },
   "김민기": { title: "룬 필경사", kit: "mage", top: 0x5a3c9a, bottom: 0x2e2840, accent: 0xd8b0ff, metal: "gold", hair: "mushroom", hc: 0x3a291c, skin: 2, head: "hood", weapon: "quill", coat: 1 },
   "임시온": { title: "철문 수문장", kit: "juggernaut", top: 0x8a7a1a, bottom: 0x1e2126, accent: 0xf0e040, metal: "dark", hair: "side", hc: 0x2a1d15, skin: 1, head: "horned", weapon: "gauntlets" },
-  "최윤서": { title: "그물 사냥꾼", kit: "ranger", top: 0x2a6a58, bottom: 0x2a2e2a, accent: 0xa8f0d0, metal: "bronze", hair: "wavy", hc: 0x1c1612, skin: 2, head: "hood", weapon: "net" },
+  "최윤서": { title: "그물 사냥꾼", kit: "ranger", top: 0xe8eaee, bottom: 0xa4abb8, accent: 0x7f9cc8, leather: 0xa6afbd, leatherD: 0x4e586a, metal: "silver", hair: "wavy", hc: 0x1c1612, skin: 2, head: "hood", weapon: "net" },
   "박현호": { title: "피자 파티 기사", kit: "bard", top: 0x9a2a30, bottom: 0x2a3550, accent: 0xf2e6c8, metal: "gold", hair: "side", hc: 0x3a291c, skin: 2, head: "none", weapon: "pizzabox", coat: 1 },
   "조하윤": { title: "심연의 사수", kit: "assassin", top: 0x16161e, bottom: 0x101016, accent: 0x3fd8ff, metal: "dark", hair: "bowl", hc: 0x101014, tip: 0x3fd8ff, skin: 0, head: "visor", weapon: "rifle", coat: 1 },
   "박희찬": { title: "불꽃 창기병", kit: "ranger", top: 0xc8102e, bottom: 0xe8e8f0, accent: 0xffd36b, num: "7", metal: "steel", hair: "wavy", hc: 0x2a1d15, skin: 1, head: "circlet", weapon: "spear" },
