@@ -1406,7 +1406,7 @@ function buildStudent(def, enemy) {
   const mAcc = fab(OF.accent ?? 0xffffff, 0.8);
   const mShirt = fab(0xf2f0ea, 0.8), mHair = mk(hairCol, 0.55);
   const mSleeve = T === "vest" ? mShirt : T === "varsity" ? mAcc : mJacket;
-  const mShoe = barefoot ? mSkin : T === "robe" ? mk(0xd8a83a, 0.35, { metalness: 0.5 }) : formal ? mk(0x1d1814, 0.35) : hero ? mk(0x4a3224, 0.6) : mk(0xf2f2f2, 0.6);
+  const mShoe = barefoot ? mSkin : T === "robe" ? mk(0xd8a83a, 0.35, { metalness: 0.5 }) : formal ? mk(0x1d1814, 0.35) : hero ? mk(CH.leatherD ?? 0x4a3224, 0.6) : mk(0xf2f2f2, 0.6);
   const mSole = mk(formal || hero ? 0x1a1410 : COST_HEX[def.c] || 0xcccccc, 0.8), mSock = fab(OF.socks ?? (formal ? 0x22252b : 0xf4f4f4));
   const mDark = mk(0x1c1410, 0.3), mWhite = mk(0xffffff, 0.3);
   const mLip = mk(0xb5675e, 0.55), mBrow = mk(hairCol, 0.8), mIris = mk([0x3a2414, 0x2a1a10, 0x4a3020][h % 3], 0.2);
@@ -1460,7 +1460,7 @@ function buildStudent(def, enemy) {
     else if (!barefoot) put(HG.sock, mSock, 0, -0.37, 0, knee);
     put(HG.shoe, mShoe, 0, -0.415, 0.045, knee).scale.set(hero && !barefoot ? 1.2 : 0.95, barefoot ? 0.45 : hero ? 0.75 : 0.62, barefoot ? 1.8 : 2.1);
     if (hero && !barefoot && !(CH && typeof HERO !== "undefined")) { // 정강이까지 오는 부츠 + 접힌 윗단 (조각 영웅은 hero.js 가 따로)
-      const bootM = T === "robe" ? mShoe : mk(0x5a3c28, 0.65);
+      const bootM = T === "robe" ? mShoe : mk((CH && CH.leatherD) ?? 0x5a3c28, 0.65);
       put(HG.shin, bootM, 0, -0.28, 0, knee).scale.set(1.12, 0.48, 1.12);
       const top = put(HG.cuff, mk(0x7a5434, 0.7), 0, -0.19, 0, knee); top.scale.set(1.55, 1.6, 1.55);
     }
