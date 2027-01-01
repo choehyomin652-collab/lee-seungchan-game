@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>볼트 그랑프리</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="하이퍼카 여덟 대가 밤 도시를 세 바퀴 달리는 3D 레이싱 게임">
+<meta name="theme-color" content="#07090D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="볼트 그랑프리">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="assets/gasoek.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/title.webp" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="ui"></div>
+<div id="rotate" role="status"><svg aria-hidden="true" viewBox="0 0 48 48" width="96" height="96" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><rect x="5" y="15" width="38" height="20" rx="2"></rect><path d="M36 25v.1M18 8a14 14 0 0 1 13 0M31 3v5h-5"></path></svg><p>기기를 가로로 돌려 주세요</p></div>
+<noscript>이 게임은 자바스크립트를 켜야 할 수 있어요.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
