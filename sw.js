@@ -30,7 +30,7 @@ self.addEventListener("install", (e) => {
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith("ssipto-") && k !== CACHE) await caches.delete(k); // 같은 주소의 볼트 그랑프리(volt-) 저장소는 건드리지 않아요
     await self.clients.claim();
   })());
 });
@@ -41,6 +41,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   const mine = url.origin === location.origin, lib = /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(url.host);
   if (!mine && !lib) return;
+  if (mine && url.pathname.includes("/volt/")) return; // 볼트 그랑프리는 volt/sw.js 가 맡아요
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     const hit = await c.match(req, { ignoreSearch: mine });

@@ -1,0 +1,2 @@
+three.js 0.188 (MIT License) - Copyright (c) 2010-2026 three.js authors - https://github.com/mrdoob/three.js/blob/dev/LICENSE
+Gasoek One, IBM Plex Sans KR, Barlow Condensed (SIL Open Font License 1.1) - assets/*.woff2, 게임에 쓰는 글자만 담았어요 - https://openfontlicense.org
