@@ -78,14 +78,19 @@ export function stepCar(c, inp, T, go, ev) {
 }
 // 뒤바람: 앞차 바로 뒤를 0.6초 따라가면 최고 속도가 10%까지 올라요
 export function drafts(cs) { for (const c of cs) { let on = false; if (c.v > 30 && c.fall <= 0 && c.spin <= 0) for (const o of cs) { if (o === c || o.fall > 0 || o.v < 25) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.cos(c.a) + dz * Math.sin(c.a), r = -dx * Math.sin(c.a) + dz * Math.cos(c.a); if (f > 4 && f < 34 && Math.abs(r) < 1.2 + f * .05) { on = true; break; } } c.draft = on ? Math.min(1.6, c.draft + DT) : Math.max(0, c.draft - DT * 1.6); } }
-// 차끼리 부딪힘: 옆으로 밀고, 뒤에서 받으면 앞차가 조금 빨라져요
+// 차끼리 부딪힘: 옆으로 밀고, 뒤에서 받으면 앞차가 조금 빨라져요.
+// 겹친 만큼 한 번에 옮기면 순간이동처럼 보여서, 자리는 한 걸음에 MOVE 까지만 옮기고 나머지는 미는 속도로 풀어요
+const MOVE = .05, PUSH = 9;
 export function collide(cs, ev) {
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
     const a = cs[i], b = cs[j]; if (a.fall > 0 || b.fall > 0 || Math.abs(a.y - b.y) > 1.6) continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 25) continue;
     const ca = Math.cos(a.a), sa = Math.sin(a.a), f = dx * ca + dz * sa, r = -dx * sa + dz * ca, pf = 4.7 - Math.abs(f), pr = 2.02 - Math.abs(r); if (pf <= 0 || pr <= 0) continue;
-    const ma = a.sp.mass, mb = b.sp.mass, wa = mb / (ma + mb), wb = 1 - wa;
-    if (pr < pf * .7) { const s = r >= 0 ? 1 : -1, rx = -sa * s, rz = ca * s, k = 3.4 + pr * 5; a.x -= rx * pr * wa; a.z -= rz * pr * wa; b.x += rx * pr * wb; b.z += rz * pr * wb; a.px -= rx * k * wa; a.pz -= rz * k * wa; b.px += rx * k * wb; b.pz += rz * k * wb; }
-    else { const s = f >= 0 ? 1 : -1, R = s > 0 ? a : b, F = s > 0 ? b : a, wr = s > 0 ? wa : wb; R.x -= ca * s * pf * wr * .9 * s * s; R.z -= sa * s * pf * wr * .9; F.x += ca * s * pf * (1 - wr) * .9; F.z += sa * s * pf * (1 - wr) * .9; if (R.v > F.v) { const d = R.v - F.v; R.v -= d * .6; F.v += d * .35; } const q = r >= 0 ? 1 : -1; R.px += sa * q * 1.2 * s * s; R.pz -= ca * q * 1.2; }
+    const ma = a.sp.mass, mb = b.sp.mass, wa = mb / (ma + mb), wb = 1 - wa, side = pr < pf * .7, s = (side ? r : f) >= 0 ? 1 : -1, nx = (side ? -sa : ca) * s, nz = (side ? ca : sa) * s, pen = side ? pr : pf; // n: a 에서 b 쪽
+    const m = Math.min(MOVE, pen * .25); a.x -= nx * m * wa; a.z -= nz * m * wa; b.x += nx * m * wb; b.z += nz * m * wb;
+    if (!side) { const R = s > 0 ? a : b, F = s > 0 ? b : a; if (R.v > F.v) { const d = R.v - F.v; R.v -= d * .6; F.v += d * .35; } // 뒤차는 옆으로 비켜나요
+      const q = (r >= 0 ? 1 : -1) * (R === a ? -1 : 1), lx = -sa * q, lz = ca * q, k = Math.max(0, 2.2 - R.px * lx - R.pz * lz) * .4; R.px += lx * k; R.pz += lz * k; }
+    // 서로 멀어지는 속도가 모자란 만큼만 밀어요. 붙어 있는 동안 힘이 쌓여서 튕겨 나가지 않아요
+    const go = (side ? 2.6 : .8) + Math.min(pen, .8) * 2.5, vn = (Math.cos(b.a) * b.v + b.px - Math.cos(a.a) * a.v - a.px) * nx + (Math.sin(b.a) * b.v + b.pz - Math.sin(a.a) * a.v - a.pz) * nz, k = clamp(go - vn, 0, 9); a.px -= nx * k * wa; a.pz -= nz * k * wa; b.px += nx * k * wb; b.pz += nz * k * wb; for (const c of [a, b]) { const p = Math.hypot(c.px, c.pz); if (p > PUSH) { c.px *= PUSH / p; c.pz *= PUSH / p; } } // 여럿이 끼어도 세게 튕기지 않게
     if (!(a.hitT > 0)) { ev('bump', a, b.i); a.hitT = .35; }
   }
   for (const c of cs) if (c.hitT > 0) c.hitT -= DT;

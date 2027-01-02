@@ -3,7 +3,7 @@ import * as T3 from '../lib/three.js';
 import { makeEnv, NOISE } from './world.js';
 import { buildCity } from './city.js';
 import { buildRidge } from './ridge.js';
-import { loadCars, makeCar, carMeta } from './carmodel.js';
+import { loadCars, makeCar, carMeta, checkCars, stumble, steady } from './carmodel.js';
 import { level } from './drive.js';
 const V3 = T3.Vector3, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -21,9 +21,14 @@ export class View {
   constructor(canvas, T, q = 3) { this.cv = canvas; this.T = T; this.q = q; this.cars = []; this.time = 0; this.cam = new T3.PerspectiveCamera(58, 1.4, .3, 2200); this.yaw = 0; this.pos = new V3(); this.shake = 0; this.mode = 'chase'; this.bk = 0; this.orb = 0; this.jam = 0; }
   async load(tick = () => {}) {
     const r = this.r = new T3.WebGLRenderer({ canvas: this.cv, antialias: this.q === 1, powerPreference: 'high-performance', stencil: false }); r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.info.autoReset = false;
-    await loadCars(); tick(.45); const s = this.s = new T3.Scene(); this.envs = {}; const hl = this.hl = new T3.HemisphereLight(), dl = this.dl = new T3.DirectionalLight(); hl.layers.enable(1); dl.layers.enable(1); s.add(hl, dl);
-    this.sp = new Sparks(s); this.makeFx(s); this.rcam = new T3.PerspectiveCamera(); this.rcam.layers.set(1); tick(.6); this.setTrack(this.T); tick(.9);
+    this.cv.addEventListener('webglcontextlost', () => this.lost()); this.cv.addEventListener('webglcontextrestored', () => this.revive()); await loadCars(); tick(.45); const s = this.s = new T3.Scene(); this.envs = {}; const hl = this.hl = new T3.HemisphereLight(), dl = this.dl = new T3.DirectionalLight(); hl.layers.enable(1); dl.layers.enable(1); s.add(hl, dl);
+    this.sp = new Sparks(s); this.makeFx(s); this.rcam = new T3.PerspectiveCamera(); this.rcam.layers.set(1); tick(.6); this.setTrack(this.T); tick(.8); this.ready(); tick(.9); this.born = performance.now(); setTimeout(() => this.born && steady(), 60000);
   }
+  // 이 기기에서 차가 보이는지 확인하고 그리는 방식을 정해요 (화질이 바뀌어 재료가 달라지면 다시)
+  ready() { const p = this.q > 1; if (this.okFor !== p) { this.okFor = p; checkCars(this.r, this.envs[this.world.env], p); } }
+  // 앱을 내렸다 오거나 메모리가 모자라면 그래픽이 꺼졌다 켜져요. 주변 빛 그림은 저절로 돌아오지 않아서 다시 만들어요 (안 그러면 차만 까매져요)
+  lost() { this.losts = (this.losts || 0) + 1; if (!document.hidden && this.born && performance.now() - this.born < 15000) { stumble(); this.born = 0; } clearTimeout(this.lt); const wait = () => { this.lt = setTimeout(() => document.hidden ? wait() : location.reload(), 5000); }; wait(); }
+  revive() { clearTimeout(this.lt); for (const k of Object.keys(this.envs)) this.envs[k] = makeEnv(this.r, k); const env = this.s.environment = this.envs[this.world.env]; this.world.root.traverse((o) => { if (o.material?.isMeshStandardMaterial) o.material.envMap = env; }); }
   // 서킷 바꾸기: 앞 배경을 치우고 새로 만들어요
   setTrack(T) {
     if (this.world && this.world.T === T) return; const s = this.s; if (this.world) { this.world.dispose(); for (const m of [this.cellA, this.cellB]) { s.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose(); } } for (const k of this.cars) { s.remove(k.root, k.sh); k.dispose(); } this.cars = []; this.R = null;
@@ -59,7 +64,7 @@ export class View {
   safeBloom() { const m = this.bloom.materialHighPassFilter, a = '0.0, 65504.0'; if (!m.fragmentShader.includes(a)) console.error('빛 번짐 막기가 안 들어갔어요'); m.fragmentShader = m.fragmentShader.replace(a, '0.0, 24.0'); }
   resize(w, h) { this.w = w; this.h = h; const d = window.devicePixelRatio || 1, big = w * h > 1.6e6 ? .8 : 1, pr = this.forcePr || Math.min(d, [0, w * h < 6e5 ? 1.25 : 1, 1.3, 1.5][this.q] * big); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.comp) { this.comp.setPixelRatio(pr); this.comp.setSize(w, h); this.bloom.setSize(w * pr / 2, h * pr / 2); } if (this.rt) this.rt.setSize(Math.round(Math.min(900, w * pr * .55)), Math.round(Math.min(560, h * pr * .55))); const H = h * pr; this.sp.mat.uniforms.uH.value = H; if (this.world.halo) this.world.halo.material.uniforms.uH.value = H; }
   setRace(R, me, look = {}) {
-    for (const k of this.cars) { this.s.remove(k.root, k.sh); k.dispose(); } this.R = R; this.me = me; this.tp.fill(0); this.tc.fill(0); this.trail = R.cars.map(() => ({ p: [], on: 0 }));
+    this.ready();    for (const k of this.cars) { this.s.remove(k.root, k.sh); k.dispose(); } this.R = R; this.me = me; this.tp.fill(0); this.tc.fill(0); this.trail = R.cars.map(() => ({ p: [], on: 0 }));
     this.cars = R.cars.map((c, i) => { const ix = ['crimson', 'titan', 'blade', 'flash', 'aurora', 'graphite', 'hound', 'bolt'].indexOf(c.id), mine = i === me ? look : {}, k = makeCar(c.id, ix, { phys: this.q > 1, look: mine }), led = new T3.Color(mine.led || carMeta(c.id).lv.led || '#7FE3FF'); k.root.rotation.order = 'YXZ'; k.sh = new T3.Mesh(this.shG, this.shM(led)); k.sh.rotation.order = 'YXZ'; k.sh.scale.set(4.6, 1, 8.2); k.sh.renderOrder = 2; k.fl = k.flame.flatMap((f) => f[0] ? [f, [-f[0], f[1], f[2]]] : [f]).map((f) => { const m = new T3.Mesh(this.flG, k.fm || (k.fm = this.flM())); m.position.set(...f); m.visible = false; m.renderOrder = 5; k.tilt.add(m); return m; }); k.sd = new T3.Mesh(this.sdG, this.sdM); k.sd.scale.set(1.55, 1.25, 3); k.sd.position.y = .5; k.sd.visible = false; k.sd.renderOrder = 5; k.root.add(k.sd); k.fk = 0; k.pit = 0; k.rol = 0; k.bb = 0; k.spinA = 0; k.lvs = 0; k.cx = 0; k.cz = 0; k.pv = 0; this.s.add(k.root, k.sh); k.setLod(i === me ? 'hi' : 'lo'); return k; });
     this.snap = true; this.mode = 'chase'; this.shake = 0; this.jam = 0;
   }
@@ -84,7 +89,7 @@ export class View {
       const acc = dt > 0 ? clamp((v - k.pv) / dt, -40, 40) : 0; k.pv = v; k.sq = mix(k.sq || 0, acc * .0011, Math.min(1, dt * 6)); k.rol = mix(k.rol, c.st * .030 + (c.drift ? c.drift * .035 : 0), Math.min(1, dt * 7)); if (c.spin > 0) k.spinA += dt * 11; else k.spinA = Math.abs(ang(k.spinA)) < .2 ? 0 : k.spinA + dt * 11;
       const jit = c.rough && c.air < .05 && v > 8 ? Math.sin(t * 61 + i) * .022 + Math.sin(t * 97) * .014 : 0; k.root.position.set(x, y + jit, z); k.root.rotation.set(k.pit, -a - Math.PI / 2 - c.slip - k.spinA, 0); k.tilt.rotation.set(k.sq, 0, k.rol + jit * .5); k.x = x; k.y = y; k.z = z; k.a = a;
       k.run = (k.run || 0) - v * dt; k.wheels(k.run, c.st * .8 - (c.drift ? c.slip * 1.6 : 0));
-      const dc = Math.hypot(x - cam.position.x, z - cam.position.z); k.setLod(i === this.me || dc < 15 ? 'hi' : 'lo'); k.root.visible = dc < 420; k.U.uFade.value = i === this.me || this.mode !== 'chase' ? 1 : clamp((dc - 2.4) / 3.2, 0, 1); if (k.U.uFade.value < .04) k.root.visible = false;
+      const dc = Math.hypot(x - cam.position.x, z - cam.position.z); k.setLod(i === this.me || dc < 15 ? 'hi' : 'lo'); k.root.visible = dc < 420; k.U.uFade.value = i === this.me || this.mode !== 'chase' ? 1 : clamp((dc - 2.4) / 3.2, 0, 1); if (k.U.uFade.value < k.near) k.root.visible = false;
       const lp = c.path ? .3 * (this.world.env === 'night') : this.world.lampAt(c.s); k.U.uLamp.value = .10 + lp * .30 + (c.safe > 0 && c.spin <= 0 && !still ? (.5 + .5 * Math.sin(t * 22)) * .8 : 0); const br = acc < -12 && v > 2; k.bb = mix(k.bb, br ? 1 : 0, Math.min(1, dt * 14)); k.U.uTail.value = 6 + k.bb * 16; k.U.uUp.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
       // 그림자
       const gh = T.height(P, c.s, c.d), hi = Math.max(0, y - gh); k.sh.position.set(x, gh + .03, z); k.sh.rotation.set(Math.atan2((h1 - h0) * fw, 2.8), -a - Math.PI / 2 - c.slip - k.spinA, 0); k.sh.material.uniforms.uA.value = c.fall > 0 ? 0 : 1 / (1 + hi * .8); k.sh.material.uniforms.uB.value = k.bb * .5; k.sh.visible = dc < 260;
