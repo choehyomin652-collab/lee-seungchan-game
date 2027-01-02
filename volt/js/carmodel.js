@@ -16,6 +16,9 @@ const lin = (h) => new T3.Color(h);
 // 아주 밝은 반사점이 화면을 하얗게 번지게 하지 않도록 밝기를 막아요
 const CAP = ['#include <opaque_fragment>', 'outgoingLight = clamp(outgoingLight, vec3(0.), vec3(9.));\n#include <opaque_fragment>'];
 const LAMP = `totalEmissiveRadiance += diffuseColor.rgb * vec3(.86,.93,1.) * uLamp * max(0., dot(normal, uUp));`;
+// 카메라에 가까운 차는 유리처럼 비쳐 보여요: 한 점을 네 칸으로 나눠 그리는 기능(안티에일리어싱)으로 몇 칸만 칠해요. 점무늬로 흐리면 망사처럼 보여요
+const SEE = ['#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = uFade;'];
+const see = (m, U) => { const gl = (r, on) => { if (U.uFade.value < .99) { const g = r.getContext(); g[on ? 'enable' : 'disable'](g.SAMPLE_ALPHA_TO_COVERAGE); } }; m.onBeforeRender = (r) => gl(r, true); m.onAfterRender = (r) => gl(r, false); return m; };
 function bodyMat(m, i, U, phys, look) {
   const L = { ...m.lv, ...look }, M = phys ? new T3.MeshPhysicalMaterial({ color: '#fff', metalness: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .04 }) : new T3.MeshStandardMaterial({ color: '#fff', metalness: .5, roughness: .22 });
   const u = { ...U, uA: { value: lin(L.base) }, uB: { value: lin(L.two || L.base) }, uS: { value: lin(L.stripe || '#F4F6F8') }, uMR: { value: new T3.Vector2(L.met ?? .55, L.rough ?? .27) }, uNum: { value: NUM }, uNC: { value: new T3.Vector4(...lin(L.stripe || '#fff').toArray(), look?.stripe && !m.lv.numbg ? 1 : look?.stripe && m.id === 'graphite' ? 2 : 0) }, uCar: { value: i }, uNP: { value: new T3.Vector4(...m.np) }, uSA: { value: new T3.Vector4(...m.st.a) }, uSM: { value: [...m.st.am, ...m.st.b, ...m.st.bm] }, uTile: { value: new T3.Vector2((i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / 2) } };
@@ -30,7 +33,6 @@ float stripe(float t, vec3 p){ float x = abs(p.x), q = t - uSA.x; if (uSA.w > 0.
   float d = min(min(uSA.z - abs(abs(q) - uSA.y), x - uSM[0]), min(min(p.y - uSM[1], uSM[2] - p.y), k)); return max(d, min(min(uSM[6] - abs(x - uSM[5]), p.y - uSM[7]), min(p.z - uSM[8], uSM[9] - p.z))); }
 float gap(float d){ float w = max(fwidth(d), 6e-4); return 1. - smoothstep(.0016 + w * .2, .0026 + w, abs(d)); }`)
       .replace('#include <color_fragment>', `
-if (uFade < .99 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584)))) > uFade) discard;
 float ax = abs(vP.x), glass_, carb_, dark_, two_, st_, g1_, g2_, g3_; { float x = ax, y = vP.z, z = vP.y, ex = vE.x, au = vE.y; ${PAINT} }
 vec3 c = mix(mix(uA, uB, aa(two_)), uS, aa(stripe(st_, vP)));
 { vec2 q = vec2((vP.z - uNP.x) * sign(-vP.x), vP.y - uNP.y) / uNP.z + .5, k = clamp(q, .012, .988); vec4 n = texture2D(uNum, uTile + vec2(k.x * .25, k.y * .5)); vec3 o = n.rgb / max(n.a, .01); if (uNC.w > 0.) o = uNC.w < 1.5 ? uNC.rgb : mix(vec3(.004), uNC.rgb, clamp(o.g * 1.15, 0., 1.)); if (ax > uNP.w && k == q) c = mix(c, o, n.a * step(.01, n.a)); }
@@ -43,6 +45,7 @@ diffuseColor.rgb = c;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + LAMP);
     // 평평한 면에 조명이 통째로 비쳐도 번쩍이지 않게: 밝기가 무릎(kn)을 넘으면 천천히만 올라가요. 유리는 더 낮게
     s.fragmentShader = s.fragmentShader.replace(CAP[0], `outgoingLight = clamp(outgoingLight, vec3(0.), vec3(9.)); { float lm = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), kn = mix(.75, .22, gG), top = mix(1.5, .30, gG), ov = max(lm - kn, 0.); outgoingLight *= (min(lm, kn) + top * ov / (ov + top)) / max(lm, .001); }\n${CAP[0]}`);
+    s.fragmentShader = s.fragmentShader.replace(...SEE);
     if (phys) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= gC;'); // 구멍 안은 반짝이지 않게
   };
   M.customProgramCacheKey = () => 'body' + phys; return M;
@@ -54,8 +57,8 @@ function partMat(m, U, look) {
   M.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float mid; varying float vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = mid;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vM; uniform vec3 uC[12]; uniform vec2 uP[12]; uniform vec3 uLed, uUp; uniform float uLamp, uTail, uGlow, uFade;')
-      .replace('#include <color_fragment>', 'if (uFade < .99 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584)))) > uFade) discard;\nint k = int(vM + .5); diffuseColor.rgb = uC[k];').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uP[k].y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uP[k].x;')
-      .replace('#include <emissivemap_fragment>', `${LAMP}\nif (k == 7) totalEmissiveRadiance = uLed * 6. * uGlow; if (k == 8) totalEmissiveRadiance = vec3(.82, .93, 1.) * 14. * uGlow; if (k == 9) totalEmissiveRadiance = vec3(1., .03, .04) * uTail;`).replace(...CAP);
+      .replace('#include <color_fragment>', 'int k = int(vM + .5); diffuseColor.rgb = uC[k];').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uP[k].y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uP[k].x;')
+      .replace('#include <emissivemap_fragment>', `${LAMP}\nif (k == 7) totalEmissiveRadiance = uLed * 6. * uGlow; if (k == 8) totalEmissiveRadiance = vec3(.82, .93, 1.) * 14. * uGlow; if (k == 9) totalEmissiveRadiance = vec3(1., .03, .04) * uTail;`).replace(...CAP).replace(...SEE);
   };
   M.customProgramCacheKey = () => 'part'; return M;
 }
@@ -80,10 +83,10 @@ function plain(G, i, look) {
 }
 // 차 한 대. r 은 앞 · 뒤 바퀴 반지름, flame 은 불꽃이 나오는 곳. hi 는 가까울 때, lo 는 멀 때와 바닥에 비칠 때
 export function makeCar(id, idx, { phys = true, look = {} } = {}) { // look: 꾸미기로 바꾼 색 값 (js/goals.js)
-  const G = geos(id), U = { uLamp: { value: 0 }, uTail: { value: 7 }, uGlow: { value: 1 }, uFade: { value: 1 }, uUp: { value: new T3.Vector3(0, 1, 0) } }, root = new T3.Group(), tilt = new T3.Group(), easy = TIER ? plain(G, idx, look) : null, bm = easy ? easy.mat : bodyMat(G.m, idx, U, phys, look), pm = easy ? easy.mat : partMat(G.m, U, look), sets = {}, sh = (o, b) => easy ? easy.geo(o, b) : o; root.add(tilt);
+  const G = geos(id), U = { uLamp: { value: 0 }, uTail: { value: 7 }, uGlow: { value: 1 }, uFade: { value: 1 }, uUp: { value: new T3.Vector3(0, 1, 0) } }, root = new T3.Group(), tilt = new T3.Group(), easy = TIER ? plain(G, idx, look) : null, bm = easy ? easy.mat : bodyMat(G.m, idx, U, phys, look), pm = easy ? easy.mat : partMat(G.m, U, look), sets = {}, sh = (o, b) => easy ? easy.geo(o, b) : o, M = (g, m) => easy ? new T3.Mesh(g, m) : see(new T3.Mesh(g, m), U); root.add(tilt);
   for (const l of ['hi', 'lo']) {
-    const g = new T3.Group(), ws = [], wg = { wf: sh(G[l].wf), wr: sh(G[l].wr) }; g.add(new T3.Mesh(sh(G[l].body, true), bm), new T3.Mesh(sh(G[l].parts), pm)); tilt.add(g);
-    for (const [k, loc] of [['wf', G[l].fl], ['wr', G[l].rl]]) for (const s of [-1, 1]) { const st = new T3.Group(), w = new T3.Mesh(wg[k], pm); st.position.set(s * loc[0], loc[1], loc[2]); st.rotation.y = s > 0 ? Math.PI : 0; st.add(w); root.add(st); ws.push({ st, w, s, f: k === 'wf', l }); st.userData.l = l; }
+    const g = new T3.Group(), ws = [], wg = { wf: sh(G[l].wf), wr: sh(G[l].wr) }; g.add(M(sh(G[l].body, true), bm), M(sh(G[l].parts), pm)); tilt.add(g);
+    for (const [k, loc] of [['wf', G[l].fl], ['wr', G[l].rl]]) for (const s of [-1, 1]) { const st = new T3.Group(), w = M(wg[k], pm); st.position.set(s * loc[0], loc[1], loc[2]); st.rotation.y = s > 0 ? Math.PI : 0; st.add(w); root.add(st); ws.push({ st, w, s, f: k === 'wf', l }); st.userData.l = l; }
     sets[l] = { g, ws };
   }
   const car = { root, tilt, U, sets, near: easy ? .5 : .04, spin: 0, lod: '', r: [G.hi.fl[1], G.hi.rl[1]], flame: G.m.fl };

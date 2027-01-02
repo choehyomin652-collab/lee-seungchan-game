@@ -4,7 +4,7 @@ import { DT, LV_T, MIN_DRIFT, level } from './drive.js';
 // wait 는 나보다 앞선 차가 기다려 주는 정도, chase 는 뒤처진 차가 따라붙는 정도 (잘하는 차일수록 많이), help 는 내 차의 운전 도우미
 export const LEVELS = [
   { name: '쉬움', say: '운전을 많이 도와줘요', mul: .925, spread: .18, maxLv: 1, slip: 1 / 5, alley: 0, item: 'late', start: .15, wait: .22, chase: .13, help: { pull: 1.8, guard: .9, wall: 1, loss: .08 } },
-  { name: '보통', say: '운전을 조금 도와줘요', mul: .965, spread: .175, maxLv: 2, slip: 1 / 12, alley: .25, item: 'ok', start: .4, wait: .28, chase: .07, help: { pull: 1, guard: .7, wall: .5, loss: .13 } },
+  { name: '보통', say: '운전을 조금 도와줘요', mul: .978, spread: .25, maxLv: 2, slip: 1 / 12, alley: .25, item: 'ok', start: .4, wait: .28, chase: .07, help: { pull: 1.4, guard: .82, wall: .8, loss: .1 } },
   { name: '어려움', say: '도움 없이 빠른 상대와 겨뤄요', mul: .977, spread: 0, maxLv: 3, slip: 1 / 30, alley: .6, item: 'smart', start: .8, wait: .06, chase: .02, help: null },
 ];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

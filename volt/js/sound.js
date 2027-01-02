@@ -2,12 +2,13 @@
 const SONGS = { race: { loop: 5.6, len: 3802 * 1024 / 44100, vol: .48 }, menu: { loop: 2.25, len: 64, vol: .5 } }; // loop 초부터 len 초만큼 되풀이해요
 let AC = null, out, sfx, mus, nb; const now = () => AC.currentTime, cl = (v, a, b) => v < a ? a : v > b ? b : v;
 export class Sound {
-  constructor(on) { this.on = on; this.track = ''; this.rate = 1; }
+  constructor(on, mu = true) { this.on = on; this.mu = mu; this.dm = false; this.track = ''; this.rate = 1; }
   unlock() { // 첫 터치 뒤에만 소리를 낼 수 있어요
-    if (!AC) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return; AC = new K(); out = AC.createGain(); const cp = AC.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; out.connect(cp); cp.connect(AC.destination); sfx = AC.createGain(); sfx.gain.value = .8; sfx.connect(out); mus = AC.createGain();  mus.connect(out); out.gain.value = this.on ? 1 : 0; nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.voices(); if (this.track) this.play(); }
+    if (!AC) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return; AC = new K(); out = AC.createGain(); const cp = AC.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; out.connect(cp); cp.connect(AC.destination); sfx = AC.createGain(); sfx.gain.value = .8; sfx.connect(out); mus = AC.createGain(); mus.gain.value = this.mu ? 1 : 0; mus.connect(out); out.gain.value = this.on ? 1 : 0; nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.voices(); if (this.track) this.play(); }
     if (AC.state !== 'running') AC.resume().catch(() => {});
   }
   set(on) { this.on = on; if (AC) out.gain.setTargetAtTime(on ? 1 : 0, now(), .03); }
+  setMusic(on) { this.mu = on; this.dim(this.dm); }
   hush(v) { if (AC) v ? AC.suspend() : AC.resume(); }
   voices() {
     const noise = (type, f, q) => { const s = AC.createBufferSource(), b = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(sfx); s.start(); return { b, g }; };
@@ -44,5 +45,5 @@ export class Sound {
     const n = AC.createBufferSource(), g = AC.createGain(), t = now(); n.buffer = b; n.loop = true; n.loopStart = s.loop; n.loopEnd = s.loop + s.len; n.playbackRate.value = this.rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(s.vol, t + (at ? .05 : .9)); n.connect(g); g.connect(mus); n.start(t, Math.max(0, at ? at() : 0)); this.cur = { n, g };
   }
   tempo(r) { this.rate = r; if (this.cur) this.cur.n.playbackRate.setTargetAtTime(r, now(), .25); }
-  dim(v) { if (AC) mus.gain.setTargetAtTime(v ? .4 : 1, now(), .12); }
+  dim(v) { this.dm = v; if (AC) mus.gain.setTargetAtTime(this.mu ? v ? .4 : 1 : 0, now(), .12); }
 }
