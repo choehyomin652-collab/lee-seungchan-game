@@ -72,6 +72,7 @@
 - 첫 경기 안내(`ui.js` 의 `guide`): 터치에서만 방향 → 드리프트 → 아이템 말풍선이 뜨고, 해 보면 사라져요 (`S.guide`, 세 판까지만). 경기를 막지 않아요
 - 일시정지를 풀면 3, 2, 1 을 세고 달려요 (`main.js` 의 `BACK`). 소리는 모두 켜기 · 효과음만 · 끄기 (`S.sound` · `S.music`). 자동으로 낮춘 화질은 부드러웠으면 다음 판에 한 단계 올려 보고, 또 느려지면 사흘 쉬어요
 - 폰 화면의 옆 · 아래 여백은 `style.css` 의 `--L` · `--R` · `--B` 를 써요 (노치와 아래 막대를 피해요). 48px 같은 숫자를 바로 적지 않아요
+- 접속한 기기 보기 (사용자가 요청): 게임을 열면 `js/visit.js` 가 계정 서버 Firestore 의 `volt_devices` 에 기기 종류 · 화면 크기 · 접속 횟수 · 차 그리는 방식을 남기고, 비밀 링크 `devices.html#열쇠` (`js/devices.js`) 로 연 주인만 봐요 (사용자가 로그인 화면은 넣지 말라고 했어요). 열쇠는 저장소 · 커밋 · PR 어디에도 적지 않고 지문만 `HASH` 에 둬요. 잃어버리면 새로 뽑아 `HASH` · `VIEW` · 규칙의 `owner` 를 같이 바꿔요. 이름 · 위치는 남기지 않고, 첫 화면에 기록한다는 글과 기기 번호를 보여 줘요. 남기는 칸을 더하면 `firestore.rules` 의 `device()` 도 고치고, 사용자에게 콘솔에 다시 붙여 넣어 달라고 해요
 - 화면 글자를 바꾸면 `tools/make-fonts.py` 로 글꼴을 다시 만들어요 (쓰는 글자만 들어 있어요)
 - 새 파일을 더하면 `volt/sw.js` 의 `FILES` 에도 넣어요
 - 효과음은 `js/sound.js` 가 코드로 만들고, 배경음악은 `assets/race.mp3` · `menu.mp3` 예요. 곡은 `python volt/tools/make-music.py` 로 다시 만들어요 (numpy scipy numba pyloudnorm · ffmpeg). 길이를 바꾸면 `js/sound.js` 의 `SONGS` 도 고쳐요. 경기 곡은 3.6초 도입부가 출발 신호와 딱 맞게 끝나야 해요

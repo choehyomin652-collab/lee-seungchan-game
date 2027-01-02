@@ -2,11 +2,25 @@ rules_version = '2';
 // 영토체스 계정 서버 규칙: Firebase 콘솔 → Firestore Database → 규칙(Rules) 에 그대로 붙여 넣어요
 // · 로그인한 사람은 모두의 프로필을 읽을 수 있어요 (친구들 순위)
 // · 내 문서(users/내 uid)는 나만 쓸 수 있어요
+// · 볼트 그랑프리에 접속한 기기(volt_devices)는 누구나 자기 기록을 남기지만, 보는 건 비밀 링크를 가진 주인만 돼요
+//   (링크를 열면 아래 owner 계정으로 저절로 들어가요. 열쇠는 이 저장소 어디에도 적지 않아요)
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == uid && request.resource.size() < 200000;
+    }
+    function owner() { return request.auth != null && request.auth.token.email == 'volt-view@yeongto-chess.app'; }
+    function text(d, k, n) { return d.get(k, '') is string && d.get(k, '').size() <= n; }
+    function device(d) {
+      return d.keys().hasOnly(['ua', 'model', 'osv', 'w', 'h', 'tp', 'app', 'n', 'q', 'car', 'gpu', 'err', 'ver'])
+        && text(d, 'ua', 300) && text(d, 'model', 40) && text(d, 'osv', 20) && text(d, 'gpu', 120) && text(d, 'err', 200) && text(d, 'ver', 20)
+        && d.n is int && d.w is int && d.h is int && d.tp is int && d.app is bool && d.get('q', 0) is int && d.get('car', 0) is int;
+    }
+    match /volt_devices/{id} {
+      allow read: if owner();
+      allow create: if id.matches('^[A-Z2-9]{20}$') && device(request.resource.data) && request.resource.data.n == 1;
+      allow update: if device(request.resource.data) && request.resource.data.n - resource.data.n in [0, 1];
     }
   }
 }

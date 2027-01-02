@@ -7,6 +7,7 @@ import { DT } from './drive.js';
 import { UI } from './ui.js';
 import { Sound } from './sound.js';
 import { fix, look, points, LOOKS, Watch } from './goals.js';
+import { visit, visitCar } from './visit.js';
 const KEY = 'volt-save', ALL = TRACKS.map(buildTrack), S = fix(Object.assign({ car: 0, lv: 0, sound: true, music: true, q: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })()));
 let T = ALL.find((t) => t.data.id === S.track), W = null, G = null, pre = null; // W 미션 세기, G 전시장, pre 미리 보는 꾸미기
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, snd = new Sound(S.sound, S.music), test = new URLSearchParams(location.search).get('test') === '', dev = new URLSearchParams(location.search).has('test'); // ?test 는 확인 도구용
@@ -16,7 +17,9 @@ const guessQ = () => Math.min(innerWidth, innerHeight) < 540 ? 2 : 3, quality = 
 // 전시장에 지금 고른 차를 세워요
 const stand = async () => { await load(); if (ui.scr !== 'select') return; if (!G) { const { Garage } = await import('./garage.js'); G ||= new Garage(V); } G.show(MACHINES[S.car].id, style(pre)); ui.el.select.classList.add('live'); };
 // 3D 부분은 처음 화면을 보여 준 뒤에 불러와요
-function load() { return loading ||= (async () => { const [{ View }] = await Promise.all([import('./view.js'), ...['italic 800 40px Barlow', '400 92px Gasoek'].map((f) => document.fonts?.load(f, 'VOLT 호텔').catch(() => {}))]); ui.loading(!ui.el.load.hidden, .25); const v = new View(document.getElementById('view'), T, quality()); await v.load((f) => ui.loading(!ui.el.load.hidden, f)); v.still = matchMedia('(prefers-reduced-motion: reduce)').matches; v.resize(innerWidth, innerHeight); V = v; return v; })().catch((e) => { loading = null; console.error(e); throw e; }); }
+function load() { return loading ||= (async () => { const [{ View }] = await Promise.all([import('./view.js'), ...['italic 800 40px Barlow', '400 92px Gasoek'].map((f) => document.fonts?.load(f, 'VOLT 호텔').catch(() => {}))]); ui.loading(!ui.el.load.hidden, .25); const v = new View(document.getElementById('view'), T, quality()); await v.load((f) => ui.loading(!ui.el.load.hidden, f)); v.still = matchMedia('(prefers-reduced-motion: reduce)').matches; v.resize(innerWidth, innerHeight); V = v; seen(v); return v; })().catch((e) => { loading = null; console.error(e); visitCar({ car: -1, err: String(e?.message || e) }); throw e; }); }
+// 접속 기록에 이 기기에서 차가 어떻게 그려지는지도 적어요
+async function seen(v) { try { const g = v.r.getContext(), d = g.getExtension('WEBGL_debug_renderer_info'); visitCar({ car: (await import('./carmodel.js')).report.tier, q: v.q, gpu: String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER)) }); } catch {} }
 async function race() {
   pre = null; ui.clear(); paused = false; back = 0; snd.ready('race'); if (!V) { ui.loading(true, .1); try { await load(); } catch { ui.loading(true, 0, navigator.onLine === false ? '인터넷 연결을 확인해 주세요' : '이 기기에서 3D 화면을 열지 못했어요'); return; } }
   // 자동으로 낮춘 화질은 20초 넘게 부드러웠으면 한 단계 올려 봐요. 올려서 다시 느려지면 사흘 동안은 그대로 둬요
@@ -50,7 +53,7 @@ function tick(now) {
 addEventListener('resize', () => V && (V.resize(innerWidth, innerHeight), paused && R && V.frame(0, 1))); document.addEventListener('visibilitychange', () => { if (document.hidden) { act.pause(true); snd.hush(true); } else { snd.hush(false); last = performance.now(); } });
 for (const k of ['pointerdown', 'keydown', 'touchend']) addEventListener(k, () => snd.unlock(), { passive: true });
 matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener?.('change', (e) => e.matches && act.pause(true));
-snd.ready('menu'); if (!test) requestAnimationFrame((t) => { last = t; tick(t); }); setTimeout(() => load().catch(() => {}), 400);
+visit(); snd.ready('menu'); if (!test) requestAnimationFrame((t) => { last = t; tick(t); }); setTimeout(() => load().catch(() => {}), 400);
 if (dev) window.volt = { S, DT, place: (await import('./drive.js')).place, step, ui, act, get T() { return T; }, get G() { return G; }, get W() { return W; }, get R() { return R; }, get V() { return V; }, load, go(sec, f) { const n = Math.round(sec * 60); for (let i = 0; i < n && R; i++) { f?.(R, ui, i); if (i >= n - 45) { for (const c of R.cars) c.o = null; } const I = ui.read(), q = V.render; R.step(I); I.use = false; for (const e of R.take()) { V.event(e); ui.event(e, R); W.event(e, R); } W.step(R); W.take(); V.render = () => {}; if (i >= n - 60) V.frame(DT, 1); V.render = q; ui.frame(R, DT); } V.frame(0, 1); }, end() { finish(); V.frame(.016, 1); } };
 // 주소 끝에 ?info 를 붙이면 기기 정보를 보여 줘요 (차가 안 보이는 기기가 있을 때 이 화면을 찍어서 원인을 찾아요)
 if (new URLSearchParams(location.search).has('info')) { const e = document.body.appendChild(document.createElement('pre')), er = []; e.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;margin:0;padding:8px 10px;max-width:70vw;white-space:pre-wrap;font:12px/1.4 monospace;color:#fff;background:#000c;pointer-events:none'; const ce = console.error; console.error = (...a) => { er.push(a.map(String).join(' ').replace(/\s+/g, ' ').slice(0, 300)); ce(...a); }; addEventListener('error', (x) => er.push(x.message)); const car = (await import('./carmodel.js')).report, ver = (await globalThis.caches?.keys().catch(() => []))?.filter((k) => k.startsWith('volt-')).join(' ');
