@@ -1,34 +1,44 @@
-// 게임 시작과 흐름: 처음 화면 → 머신 선택 → 경기 → 결과. 계산은 1초에 60번, 그리기는 화면 속도에 맞춰요
-import city from '../data/track-city.js';
+// 게임 시작과 흐름: 처음 화면 → 서킷 고르기 → 머신 선택 → 경기 → 결과. 계산은 1초에 60번, 그리기는 화면 속도에 맞춰요
+import { TRACKS } from '../data/tracks.js';
 import { MACHINES } from '../data/machines.js';
 import { buildTrack } from './track.js';
 import { Race, COUNT } from './race.js';
 import { DT } from './drive.js';
 import { UI } from './ui.js';
 import { Sound } from './sound.js';
-const KEY = 'volt-save', T = buildTrack(city), S = Object.assign({ car: 0, lv: 0, sound: true, q: 0, best: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
-if (!(S.car >= 0 && S.car < 8)) S.car = 0; if (!(S.lv >= 0 && S.lv < 3)) S.lv = 0;
+import { fix, look, points, LOOKS, Watch } from './goals.js';
+const KEY = 'volt-save', ALL = TRACKS.map(buildTrack), S = fix(Object.assign({ car: 0, lv: 0, sound: true, q: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })()));
+let T = ALL.find((t) => t.data.id === S.track), W = null, G = null, pre = null; // W 미션 세기, G 전시장, pre 미리 보는 꾸미기
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, snd = new Sound(S.sound), test = new URLSearchParams(location.search).get('test') === '', dev = new URLSearchParams(location.search).has('test'); // ?test 는 확인 도구용
 let V = null, loading = null, R = null, paused = false, acc = 0, last = 0, endT = 0, slow = 0, frames = 0, autoQ = S.autoQ || 0;
-const guessQ = () => Math.min(innerWidth, innerHeight) < 540 ? 2 : 3, quality = () => S.q || autoQ || guessQ(), set = () => { ui.settings(S); save(); };
+const guessQ = () => Math.min(innerWidth, innerHeight) < 540 ? 2 : 3, quality = () => S.q || autoQ || guessQ(), set = () => { ui.settings(S, pre); save(); }, wait = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f))), style = (p) => look(S, MACHINES[S.car].id, p);
+// 전시장에 지금 고른 차를 세워요
+const stand = async () => { await load(); if (ui.scr !== 'select') return; if (!G) { const { Garage } = await import('./garage.js'); G ||= new Garage(V); } G.show(MACHINES[S.car].id, style(pre)); ui.el.select.classList.add('live'); };
 // 3D 부분은 처음 화면을 보여 준 뒤에 불러와요
-function load() { return loading ||= (async () => { const [{ View }] = await Promise.all([import('./view.js'), document.fonts?.load('italic 800 40px Barlow', 'VOLT').catch(() => {})]); ui.loading(!ui.el.load.hidden, .25); const v = new View(document.getElementById('view'), T, quality()); await v.load((f) => ui.loading(!ui.el.load.hidden, f)); v.still = matchMedia('(prefers-reduced-motion: reduce)').matches; v.resize(innerWidth, innerHeight); V = v; return v; })().catch((e) => { loading = null; console.error(e); throw e; }); }
+function load() { return loading ||= (async () => { const [{ View }] = await Promise.all([import('./view.js'), ...['italic 800 40px Barlow', '400 92px Gasoek'].map((f) => document.fonts?.load(f, 'VOLT 호텔').catch(() => {}))]); ui.loading(!ui.el.load.hidden, .25); const v = new View(document.getElementById('view'), T, quality()); await v.load((f) => ui.loading(!ui.el.load.hidden, f)); v.still = matchMedia('(prefers-reduced-motion: reduce)').matches; v.resize(innerWidth, innerHeight); V = v; return v; })().catch((e) => { loading = null; console.error(e); throw e; }); }
 async function race() {
-  ui.clear(); paused = false; snd.ready('race'); if (!V) { ui.loading(true, .1); try { await load(); } catch { ui.loading(true, 0, navigator.onLine === false ? '인터넷 연결을 확인해 주세요' : '이 기기에서 3D 화면을 열지 못했어요'); return; } }
+  pre = null; ui.clear(); paused = false; snd.ready('race'); if (!V) { ui.loading(true, .1); try { await load(); } catch { ui.loading(true, 0, navigator.onLine === false ? '인터넷 연결을 확인해 주세요' : '이 기기에서 3D 화면을 열지 못했어요'); return; } }
+  if (V.T !== T) { ui.loading(true, .6); await wait(); V.setTrack(T); ui.loading(true, .9); await wait(); } ui.setTrack(T);
   const o = MACHINES.filter((_, i) => i !== S.car); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } o.splice(5, 0, MACHINES[S.car]);
-  R = new Race({ T, grid: o, me: 5, level: S.lv, seed: (Math.random() * 1e9) | 0 }); endT = 0; acc = 0; V.setRace(R, 5); ui.startRace(R); ui.show('hud'); ui.loading(false); V.frame(0, 1); last = performance.now(); slow = frames = 0; snd.music('race', () => R.t + COUNT); // 곡의 첫 박이 출발 신호와 딱 맞아요
+  R = new Race({ T, grid: o, me: 5, level: S.lv, seed: (Math.random() * 1e9) | 0 }); W = new Watch(S, T, S.lv, S.car); endT = 0; acc = 0; V.setRace(R, 5, style()); ui.startRace(R); ui.show('hud'); ui.loading(false); V.frame(0, 1); last = performance.now(); slow = frames = 0; snd.music('race', () => R.t + COUNT); // 곡의 첫 박이 출발 신호와 딱 맞아요
 }
 const act = {
-  click: () => snd.click(), title: () => { R = null; snd.quiet(); snd.music('menu'); ui.show('title'); set(); }, select: () => { R = null; snd.quiet(); snd.music('menu'); snd.ready('race'); ui.show('select'); set(); load().catch(() => {}); }, race,
-  car: (i) => { S.car = i; set(); }, level: (i) => { S.lv = i; set(); }, sound: (v) => { S.sound = v ?? !S.sound; snd.set(S.sound); set(); }, quality: (i) => { S.q = i ? 4 - i : 0; autoQ = S.autoQ = 0; set(); if (V && V.q !== quality()) { V.setQuality(quality()); V.frame(0, 1); } },
+  click: () => snd.click(), title: () => { R = null; snd.quiet(); snd.music('menu'); ui.show('title'); set(); }, 
+  tracks: () => { R = null; pre = null; snd.quiet(); snd.music('menu'); ui.show('tracks'); set(); load().catch(() => {}); }, track: (i) => { S.track = TRACKS[i].id; T = ALL[i]; set(); },
+  select: () => { R = null; pre = null; snd.quiet(); snd.music('menu'); snd.ready('race'); ui.show('select'); set(); stand().catch(() => {}); }, race,
+  // 열린 꾸미기는 바로 입히고, 잠긴 것은 미리 보기만 해요
+  look: (k, id) => { const x = LOOKS[k].find((q) => q.id === id), c = MACHINES[S.car].id; if (x.need <= points(S)) { (S.look[c] ||= {})[k] = id; pre = null; } else pre = { [k]: id }; set(); if (ui.scr === 'select') stand().catch(() => {}); },
+  peek: () => { const p = pre; pre = null; set(); if (p) stand().catch(() => {}); }, hold: (v) => { if (G) G.hold = v; }, spin: (dx) => G?.drag(dx),
+  car: (i) => { S.car = i; pre = null; set(); stand().catch(() => {}); }, level: (i) => { S.lv = i; set(); }, sound: (v) => { S.sound = v ?? !S.sound; snd.set(S.sound); set(); }, quality: (i) => { S.q = i ? 4 - i : 0; autoQ = S.autoQ = 0; set(); if (V && V.q !== quality()) { V.setQuality(quality()); V.frame(0, 1); } },
   pause: (v) => { if (ui.scr !== 'hud' || !R || R.done) return; v ??= !paused; if (v === paused) return; paused = v; ui.clear(); if (v) snd.quiet(); snd.dim(v); ui.dialog('pause', v); last = performance.now(); },
 };
-const ui = new UI(T, act); ui.show('title'); set(); snd.track = 'menu';
-function step() { for (const c of R.cars) { const o = c.o || (c.o = {}); o.x = c.x; o.y = c.y; o.z = c.z; o.a = c.a; } const I = ui.read(); R.step(I); I.use = false; for (const e of R.take()) { V.event(e); ui.event(e, R); snd.event(e, R); if (e.k === 'lap' && e.i === R.me && e.v === T.laps - 1) snd.tempo(1.06); } }
+const ui = new UI(ALL, act); ui.setTrack(T); ui.show('title'); set(); snd.track = 'menu';
+function step() { for (const c of R.cars) { const o = c.o || (c.o = {}); o.x = c.x; o.y = c.y; o.z = c.z; o.a = c.a; } const I = ui.read(); R.step(I); I.use = false; for (const e of R.take()) { V.event(e); ui.event(e, R); snd.event(e, R); W.event(e, R); if (e.k === 'lap' && e.i === R.me && e.v === T.laps - 1) snd.tempo(1.06); } W.step(R); const m = W.take(); if (m) { ui.toast('미션 완료: ' + m.t, false, 2.6); save(); } }
+function finish() { const g = W.finish(R); save(); snd.quiet(); snd.music('menu'); V.mode = 'orbit'; ui.result(R, g); ui.show('result'); }
 function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(.1, (now - last) / 1000); last = now; if (!R || !V || ui.scr === 'title' || ui.scr === 'select') return; if (paused) return;
+  requestAnimationFrame(tick); const dt = Math.min(.1, (now - last) / 1000); last = now; if (ui.scr === 'select' && G && V) { G.frame(dt, ui.box()); return; } if (!R || !V || ui.scr === 'title' || ui.scr === 'tracks' || ui.scr === 'select') return; if (paused) return;
   acc = Math.min(acc + dt, DT * 8); while (acc >= DT) { step(); acc -= DT; } const c = R.cars[R.me]; V.frame(dt, acc / DT, R); if (ui.scr === 'hud') { ui.frame(R, dt); snd.drive(R, c); }
-  if (R.done && ui.scr === 'hud') { endT += dt; if (endT > 1.9) { const nw = !S.best || c.fin < S.best; if (nw) S.best = c.fin; save(); snd.quiet(); snd.music('menu'); V.mode = 'orbit'; ui.result(R, nw); ui.show('result'); } }
+  if (R.done && ui.scr === 'hud') { endT += dt; if (endT > 1.9) finish(); }
   // 느리면 화질을 한 단계 낮춰요 (자동일 때만)
   if (ui.scr === 'hud' && R.t > 1 && !test) { frames++; slow += dt; if (slow > 2.5) { const fps = frames / slow; if (!S.q && fps < (V.q === 3 ? 45 : 33) && V.q > 1) { autoQ = S.autoQ = V.q - 1; save(); V.setQuality(autoQ); } slow = frames = 0; } }
 }
@@ -36,5 +46,5 @@ addEventListener('resize', () => V && (V.resize(innerWidth, innerHeight), paused
 for (const k of ['pointerdown', 'keydown', 'touchend']) addEventListener(k, () => snd.unlock(), { passive: true });
 matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener?.('change', (e) => e.matches && act.pause(true));
 snd.ready('menu'); if (!test) requestAnimationFrame((t) => { last = t; tick(t); }); setTimeout(() => load().catch(() => {}), 400);
-if (dev) window.volt = { S, DT, place: (await import('./drive.js')).place, step, ui, act, T, get R() { return R; }, get V() { return V; }, load, go(sec, f) { const n = Math.round(sec * 60); for (let i = 0; i < n && R; i++) { f?.(R, ui, i); if (i >= n - 45) { for (const c of R.cars) c.o = null; } const I = ui.read(), q = V.render; R.step(I); I.use = false; for (const e of R.take()) { V.event(e); ui.event(e, R); } V.render = () => {}; if (i >= n - 60) V.frame(DT, 1); V.render = q; ui.frame(R, DT); } V.frame(0, 1); }, end() { V.mode = 'orbit'; ui.result(R, true); ui.show('result'); V.frame(.016, 1); } };
+if (dev) window.volt = { S, DT, place: (await import('./drive.js')).place, step, ui, act, get T() { return T; }, get G() { return G; }, get W() { return W; }, get R() { return R; }, get V() { return V; }, load, go(sec, f) { const n = Math.round(sec * 60); for (let i = 0; i < n && R; i++) { f?.(R, ui, i); if (i >= n - 45) { for (const c of R.cars) c.o = null; } const I = ui.read(), q = V.render; R.step(I); I.use = false; for (const e of R.take()) { V.event(e); ui.event(e, R); W.event(e, R); } W.step(R); W.take(); V.render = () => {}; if (i >= n - 60) V.frame(DT, 1); V.render = q; ui.frame(R, DT); } V.frame(0, 1); }, end() { finish(); V.frame(.016, 1); } };
 if ('serviceWorker' in navigator && /^https:$/.test(location.protocol)) { const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && ui.scr === 'title') location.reload(); }); } // 새 버전을 받으면 처음 화면에서 바로 바꿔요
