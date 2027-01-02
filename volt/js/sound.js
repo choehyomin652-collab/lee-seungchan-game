@@ -1,9 +1,10 @@
-// 소리: 파일 없이 브라우저가 만들어요. 엔진, 바람, 드리프트, 부스터, 아이템, 음악 두 곡
-let AC = null, out, sfx, mus, nb; const now = () => AC.currentTime, mtof = (m) => 440 * 2 ** ((m - 69) / 12), cl = (v, a, b) => v < a ? a : v > b ? b : v;
+// 소리: 엔진, 바람, 드리프트, 부스터, 아이템은 파일 없이 브라우저가 만들고, 배경음악 두 곡은 tools/make-music.py 로 만든 파일을 틀어요
+const SONGS = { race: { loop: 5.6, len: 3802 * 1024 / 44100, vol: .48 }, menu: { loop: 2.25, len: 64, vol: .5 } }; // loop 초부터 len 초만큼 되풀이해요
+let AC = null, out, sfx, mus, nb; const now = () => AC.currentTime, cl = (v, a, b) => v < a ? a : v > b ? b : v;
 export class Sound {
   constructor(on) { this.on = on; this.track = ''; this.rate = 1; }
   unlock() { // 첫 터치 뒤에만 소리를 낼 수 있어요
-    if (!AC) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return; AC = new K(); out = AC.createGain(); const cp = AC.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; out.connect(cp); cp.connect(AC.destination); sfx = AC.createGain(); sfx.gain.value = .8; sfx.connect(out); mus = AC.createGain(); mus.gain.value = .34; mus.connect(out); out.gain.value = this.on ? 1 : 0; nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.voices(); setInterval(() => this.seq(), 50); }
+    if (!AC) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return; AC = new K(); out = AC.createGain(); const cp = AC.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; out.connect(cp); cp.connect(AC.destination); sfx = AC.createGain(); sfx.gain.value = .8; sfx.connect(out); mus = AC.createGain();  mus.connect(out); out.gain.value = this.on ? 1 : 0; nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.voices(); if (this.track) this.play(); }
     if (AC.state !== 'running') AC.resume().catch(() => {});
   }
   set(on) { this.on = on; if (AC) out.gain.setTargetAtTime(on ? 1 : 0, now(), .03); }
@@ -33,21 +34,15 @@ export class Sound {
     if (k === 'use') { if (e.v === 'nitro') { this.hiss('bandpass', 250, 3800, .6, .9, .6 * v); this.tone('sawtooth', 90, 560, .6, .18 * v); } if (e.v === 'shield') [523, 784, 1175].forEach((f, i) => this.tone('sine', f, f * 1.01, .5, .16 * v, i * .06)); if (e.v === 'drone') { this.tone('sawtooth', 300, 1100, .35, .14 * v); this.hiss('highpass', 1500, 5000, 1, .3, .2 * v); } if (e.v === 'trap') this.tone('square', 240, 90, .22, .18 * v); if (e.v === 'jam') { this.tone('sawtooth', 1800, 90, .7, .13 * v); this.hiss('bandpass', 4000, 300, 3, .7, .3 * v); } }
     if (k === 'hit' && e.v === 'drone') { this.hiss('lowpass', 2600, 70, .8, .8, 1 * v); this.tone('sine', 150, 32, .7, .7 * v); } if (k === 'hit' && e.v === 'trap') { for (let i = 0; i < 7; i++) this.hiss('bandpass', 2500 + Math.random() * 3000, 1200, 7, .06, .6 * v, i * .06); this.tone('sawtooth', 120, 60, .5, .16 * v); } if (k === 'block') { this.tone('sine', 1568, 1047, .4, .25 * v); this.hiss('highpass', 4000, 8000, 1, .2, .2 * v); }
   }
-  music(name, rate = 1) { if (rate !== this.rate) this.rate = rate; if (name === this.track) return; this.track = name; this.st = 0; this.nt = AC ? now() + .12 : 0; }
-  seq() { // 음악: 16분 음표씩 조금 앞서 예약해요
-    if (!AC || AC.state !== 'running' || !this.track) return; if (!this.nt || this.nt < now() - .5) this.nt = now() + .05; const race = this.track === 'race', bpm = race ? 138 * this.rate : 92, d = 60 / bpm / 4;
-    while (this.nt < now() + .22) {
-      const at = this.nt - now(), s = this.st, b = Math.floor(s / 16), i = s % 16, T = (ty, m, l, v) => this.tone(ty, mtof(m), mtof(m), l, v, at, mus);
-      if (race) { // 경기: 빠른 신시사이저, 8마디씩 네 부분
-        const sec = Math.floor(b / 8) % 4, ch = [[45, 0], [41, 1], [48, 1], [43, 1], [45, 0], [41, 1], [50, 0], [40, 0]][b % 8], r = ch[0], tr = ch[1] ? [0, 4, 7, 12] : [0, 3, 7, 12], full = sec !== 2;
-        if (i % 4 === 0 && (full || i === 0)) { this.tone('sine', 150, 42, .2, .95, at, mus); this.hiss('highpass', 3000, 3000, 1, .015, .25, at, mus); } if (i === 4 || i === 12) { if (full) { this.hiss('bandpass', 1900, 1500, .8, .17, .55, at, mus); this.tone('triangle', 220, 140, .1, .3, at, mus); } } if (i % 2 === 0) this.hiss('highpass', 8000, 8000, 1, i % 4 === 2 ? .09 : .03, i % 4 === 2 ? .2 : .13, at, mus); if (b % 8 === 7 && i >= 12) this.hiss('bandpass', 1500 + i * 120, 1500, 1, .08, .4, at, mus);
-        const bs = [0, 0, 12, 0, 0, 12, 0, 7, 0, 0, 12, 0, 10, 0, 12, 7][i]; if (i % 4 !== 0 || sec === 2) T('sawtooth', r - 12 + (bs === 10 && ch[1] ? 9 : bs), d * .95, .2); T('square', r - 24 + (i % 4 ? 0 : 12), d * .9, .08);
-        if (sec !== 0) { const a = [0, 2, 1, 3, 2, 1, 3, 2, 0, 2, 1, 3, 2, 3, 1, 2][i]; T('square', r + 24 + tr[a], .1, .055); } if (i === 0) for (const q of tr.slice(0, 3)) { this.tone('sawtooth', mtof(r + 12 + q), mtof(r + 12 + q), d * 14, .035, at, mus); this.tone('sawtooth', mtof(r + 12 + q) * 1.006, mtof(r + 12 + q) * 1.006, d * 14, .035, at, mus); }
-        const L = [[76, 0, 0, 74, 0, 0, 72, 0, 71, 0, 72, 0, 74, 0, 0, 0], [72, 0, 0, 69, 0, 0, 72, 0, 77, 0, 76, 0, 72, 0, 0, 0], [79, 0, 0, 76, 0, 0, 72, 0, 74, 0, 76, 0, 79, 0, 0, 0], [74, 0, 0, 71, 0, 0, 74, 0, 79, 0, 78, 0, 74, 0, 0, 0], [76, 0, 0, 74, 0, 0, 72, 0, 76, 0, 81, 0, 79, 0, 76, 0], [77, 0, 0, 76, 0, 0, 72, 0, 69, 0, 72, 0, 77, 0, 0, 0], [74, 0, 77, 0, 81, 0, 0, 0, 79, 0, 77, 0, 76, 0, 74, 0], [76, 0, 0, 80, 0, 0, 83, 0, 0, 0, 80, 0, 76, 0, 0, 0]][b % 8][i]; if (L && sec === 3) { T('sawtooth', L, d * 2.6, .085); T('square', L + 12, d * 1.6, .03); }
-      } else { // 메뉴: 느리고 낮은 곡
-        const r = [45, 41, 38, 40][Math.floor(b / 2) % 4], tr = [[0, 3, 7, 10], [0, 4, 7, 11], [0, 3, 7, 10], [0, 4, 7, 10]][Math.floor(b / 2) % 4]; if (b % 2 === 0 && i === 0) for (const q of tr) { this.tone('sawtooth', mtof(r + 12 + q), mtof(r + 12 + q), d * 30, .030, at, mus); this.tone('triangle', mtof(r + 12 + q) * 1.004, mtof(r + 12 + q) * 1.004, d * 30, .07, at, mus); } if (i === 0 || i === 10) this.tone('sine', 110, 40, .3, .75, at, mus); if (i === 8) this.hiss('bandpass', 1700, 1300, .9, .2, .28, at, mus); if (i % 4 === 2) this.hiss('highpass', 9000, 9000, 1, .05, .12, at, mus); if (i % 8 === 0 || i === 6) T('triangle', r - 12, d * 3, .3); if (b % 4 > 1 && i % 2 === 0) T('sine', r + 24 + tr[[0, 2, 3, 1, 2, 3, 1, 2][i / 2]], .3, .07);
-      }
-      this.st++; this.nt += d;
-    }
+  // 배경음악: 파일을 받아 풀어 두고, 바뀔 때는 서서히 넘어가요
+  get(name) { const s = SONGS[name]; return s.raw ||= fetch(`assets/${name}.mp3`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { s.raw = null; throw e; }); }
+  ready(name) { this.get(name).catch(() => {}); }
+  music(name, at = null) { if (name === this.track && !at) return; this.track = name; this.rate = 1; this.dim(false); this.play(at); } // at: 곡의 몇 초부터 틀지 (경기는 출발 신호에 맞춰요)
+  async play(at) {
+    const id = this.id = (this.id || 0) + 1, name = this.track, s = SONGS[name]; if (!AC || !s) return; if (this.cur) { const { n, g } = this.cur, t = now(), d = at ? .25 : .9; this.cur = null; const v = g.gain.value; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.setTargetAtTime(0, t, d / 4); n.stop(t + d); }
+    let b; try { b = await (s.buf ||= this.get(name).then((a) => AC.decodeAudioData(a))); } catch { s.raw = s.buf = null; return; } if (id !== this.id) return;
+    const n = AC.createBufferSource(), g = AC.createGain(), t = now(); n.buffer = b; n.loop = true; n.loopStart = s.loop; n.loopEnd = s.loop + s.len; n.playbackRate.value = this.rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(s.vol, t + (at ? .05 : .9)); n.connect(g); g.connect(mus); n.start(t, Math.max(0, at ? at() : 0)); this.cur = { n, g };
   }
+  tempo(r) { this.rate = r; if (this.cur) this.cur.n.playbackRate.setTargetAtTime(r, now(), .25); }
+  dim(v) { if (AC) mus.gain.setTargetAtTime(v ? .4 : 1, now(), .12); }
 }

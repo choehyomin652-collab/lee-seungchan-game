@@ -57,5 +57,6 @@
 - 경기 계산에는 `Math.random` 을 쓰지 않고 `rng` 만 써요 (같은 시드면 같은 결과)
 - 차 모양은 `assets/cars.bin` · `cars.json` (블렌더에서 내보낸 점·면). 화면 글자를 바꾸면 `tools/make-fonts.py` 로 글꼴을 다시 만들어요 (쓰는 글자만 들어 있어요)
 - 새 파일을 더하면 `volt/sw.js` 의 `FILES` 에도 넣어요
+- 효과음은 `js/sound.js` 가 코드로 만들고, 배경음악은 `assets/race.mp3` · `menu.mp3` 예요. 곡은 `python volt/tools/make-music.py` 로 다시 만들어요 (numpy scipy numba pyloudnorm · ffmpeg). 길이를 바꾸면 `js/sound.js` 의 `SONGS` 도 고쳐요. 경기 곡은 3.6초 도입부가 출발 신호와 딱 맞게 끝나야 해요
 - 숫자를 고치면 다시 재요: `node volt/tools/auto-race.js 100 1` (컴퓨터끼리 100판 · 차마다 1등 5~20번, 멈춘 차 0), `node volt/tools/auto-drive.js 16` (가상의 초보 · 익숙한 사람)
 - 화면 확인은 주소 끝에 `?test` 를 붙이면 `window.volt` 로 시간을 직접 넘길 수 있어요 (`volt.act.race()`, `volt.go(초)`)
