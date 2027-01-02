@@ -13,8 +13,8 @@ const lin = (h) => new T3.Color(h);
 // 아주 밝은 반사점이 화면을 하얗게 번지게 하지 않도록 밝기를 막아요
 const CAP = ['#include <opaque_fragment>', 'outgoingLight = clamp(outgoingLight, vec3(0.), vec3(9.));\n#include <opaque_fragment>'];
 const LAMP = `totalEmissiveRadiance += diffuseColor.rgb * vec3(.86,.93,1.) * uLamp * max(0., dot(normal, uUp));`;
-function bodyMat(m, i, U, phys) {
-  const L = m.lv, M = phys ? new T3.MeshPhysicalMaterial({ color: '#fff', metalness: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .04 }) : new T3.MeshStandardMaterial({ color: '#fff', metalness: .5, roughness: .22 });
+function bodyMat(m, i, U, phys, look) {
+  const L = { ...m.lv, ...look }, M = phys ? new T3.MeshPhysicalMaterial({ color: '#fff', metalness: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .04 }) : new T3.MeshStandardMaterial({ color: '#fff', metalness: .5, roughness: .22 });
   const u = { ...U, uA: { value: lin(L.base) }, uB: { value: lin(L.two || L.base) }, uS: { value: lin(L.stripe || '#F4F6F8') }, uMR: { value: new T3.Vector2(L.met ?? .55, L.rough ?? .27) }, uNum: { value: NUM }, uTile: { value: new T3.Vector2((i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / 2) } };
   M.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -40,8 +40,8 @@ diffuseColor.rgb = c;`)
   };
   M.customProgramCacheKey = () => 'body' + phys; return M;
 }
-function partMat(m, U) {
-  const L = m.lv, c = [['#0B0B0D', 0, .7], [L.ring || L.base, .3, .35], [L.rim || '#2A2D33', .95, .28], [L.lip || '#8B9099', 1, .22], ['#55585E', 1, .35], [L.cal || '#D9A017', .2, .35], ['#0B0C0F', .0, .32], ['#000', 0, .5], ['#000', 0, .5], ['#000', 0, .5]], M = new T3.MeshStandardMaterial({ color: '#fff' });
+function partMat(m, U, look) {
+  const L = { ...m.lv, ...look }, c = [['#0B0B0D', 0, .7], [L.ring || L.base, .3, .35], [L.rim || '#2A2D33', .95, .28], [L.lip || '#8B9099', 1, .22], ['#55585E', 1, .35], [L.cal || '#D9A017', .2, .35], ['#0B0C0F', .0, .32], ['#000', 0, .5], ['#000', 0, .5], ['#000', 0, .5]], M = new T3.MeshStandardMaterial({ color: '#fff' });
   const u = { ...U, uC: { value: c.map((x) => lin(x[0])) }, uP: { value: c.map((x) => new T3.Vector2(x[1], x[2])) }, uLed: { value: lin(L.led || '#7FE3FF') } };
   M.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float mid; varying float vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = mid;');
@@ -52,8 +52,8 @@ function partMat(m, U) {
   M.customProgramCacheKey = () => 'part'; return M;
 }
 // 차 한 대. hi 는 가까울 때, lo 는 멀 때와 바닥에 비칠 때
-export function makeCar(id, idx, { phys = true } = {}) {
-  const G = geos(id), U = { uLamp: { value: 0 }, uTail: { value: 7 }, uGlow: { value: 1 }, uFade: { value: 1 }, uUp: { value: new T3.Vector3(0, 1, 0) } }, root = new T3.Group(), tilt = new T3.Group(), bm = bodyMat(G.m, idx, U, phys), pm = partMat(G.m, U), sets = {}; root.add(tilt);
+export function makeCar(id, idx, { phys = true, look = {} } = {}) { // look: 꾸미기로 바꾼 색 값 (js/goals.js)
+  const G = geos(id), U = { uLamp: { value: 0 }, uTail: { value: 7 }, uGlow: { value: 1 }, uFade: { value: 1 }, uUp: { value: new T3.Vector3(0, 1, 0) } }, root = new T3.Group(), tilt = new T3.Group(), bm = bodyMat(G.m, idx, U, phys, look), pm = partMat(G.m, U, look), sets = {}; root.add(tilt);
   for (const l of ['hi', 'lo']) {
     const g = new T3.Group(), ws = []; g.add(new T3.Mesh(G[l].body, bm), new T3.Mesh(G[l].parts, pm)); tilt.add(g);
     for (const [k, loc] of [['wf', G[l].fl], ['wr', G[l].rl]]) for (const s of [-1, 1]) { const st = new T3.Group(), w = new T3.Mesh(G[l][k], pm); st.position.set(s * loc[0], loc[1], loc[2]); st.rotation.y = s > 0 ? Math.PI : 0; st.add(w); root.add(st); ws.push({ st, w, s, f: k === 'wf', l }); st.userData.l = l; }

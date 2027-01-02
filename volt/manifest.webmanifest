@@ -1,7 +1,7 @@
 {
   "name": "볼트 그랑프리",
   "short_name": "볼트 그랑프리",
-  "description": "하이퍼카 여덟 대가 밤 도시를 달리는 레이싱 게임",
+  "description": "하이퍼카 여덟 대가 밤 도시와 노을 산길을 달리는 레이싱 게임",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

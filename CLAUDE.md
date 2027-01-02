@@ -49,14 +49,17 @@
 - 디자인은 롤/롤토체스나 다른 작품의 캐릭터·맵을 그대로 베끼지 않고, 느낌만 참고한 새 디자인으로 만들어요.
 
 ## 볼트 그랑프리 (volt/)
-영토체스와 상관없는 새 게임이에요: 하이퍼카 8대가 밤 도시를 3바퀴 달리는 3D 레이싱 (경기 방식만 마리오 카트처럼, 차·트랙·아이템은 모두 새 디자인).
+영토체스와 상관없는 새 게임이에요: 하이퍼카 8대가 밤 도시나 노을 산길을 3바퀴 달리는 3D 레이싱 (경기 방식만 마리오 카트처럼, 차·트랙·아이템은 모두 새 디자인).
 - 주소: https://choehyomin652-collab.github.io/lee-seungchan-game/volt/ (같은 Pages 배포에 들어가요). 영토체스 아티팩트 규칙은 여기에 해당하지 않아요
 - 계획서: https://claude.ai/artifact/Fj2J7jdKkuvCooWb8CQsZF · 화면 디자인: https://claude.ai/artifact/5cqRhgfcwXkkQuVqr6sgcU
 - 빌드 없이 ES 모듈로 바로 돌아가요. `lib/three.js` 는 three 0.188 에서 쓰는 것만 esbuild 로 묶은 파일이에요 (새 클래스가 필요하면 다시 묶어요)
-- `data/` 머신 8대 · 트랙 숫자, `js/track.js` 길, `js/drive.js` 운전, `js/items.js`, `js/ai.js`, `js/race.js` 경기 (여기까지 화면 없이 돌아가요), `js/view.js` · `js/city.js` · `js/carmodel.js` 3D, `js/ui.js`, `js/sound.js`, `js/main.js`
+- `data/` 머신 8대 · 서킷 숫자(`tracks.js` 목록), `js/track.js` 길, `js/drive.js` 운전, `js/items.js`, `js/ai.js` 컴퓨터와 난이도, `js/race.js` 경기, `js/goals.js` 메달 · 미션 · 꾸미기 (여기까지 화면 없이 돌아가요), `js/view.js` 3D 화면, `js/world.js` 배경 공통 부품(도로 · 벽 · 간판 · 조명), `js/city.js` 밤 도시, `js/ridge.js` 노을 산길, `js/garage.js` 전시장, `js/carmodel.js`, `js/ui.js`, `js/sound.js`, `js/main.js`
+- 새 서킷을 넣으려면: `data/track-<id>.js` → `data/tracks.js` 목록 → 배경 `js/<id>.js` 를 `js/view.js` 의 `WORLDS` 에 → 사진 `assets/k-<id>.webp` → `sw.js`. 너무 못 이기는 차는 서킷의 `tune` 으로 맞춰요
+- 목표: 메달(서킷마다 난이도 3단계, 금 3 · 은 2 · 동 1점)과 미션(2점)을 모으면 색 · 휠 · 조명이 열려요. 숫자는 `js/goals.js` 의 `MISSIONS` · `LOOKS`. 꾸미기는 보이는 것만 바꿔요. 저장은 `volt-save` 한 곳이고, 예전 저장은 `fix()` 가 이어받아요
+- 난이도: 쉬움 · 보통은 직접 운전하는 동안만 길을 따라가게 도와주고, 2초 넘게 손을 놓으면 꺼져요 (`LEVELS` 의 `help`). 아무것도 안 하는 사람이 초보를 이기면 안 돼요
 - 경기 계산에는 `Math.random` 을 쓰지 않고 `rng` 만 써요 (같은 시드면 같은 결과)
 - 차 모양은 `assets/cars.bin` · `cars.json` (블렌더에서 내보낸 점·면). 화면 글자를 바꾸면 `tools/make-fonts.py` 로 글꼴을 다시 만들어요 (쓰는 글자만 들어 있어요)
 - 새 파일을 더하면 `volt/sw.js` 의 `FILES` 에도 넣어요
 - 효과음은 `js/sound.js` 가 코드로 만들고, 배경음악은 `assets/race.mp3` · `menu.mp3` 예요. 곡은 `python volt/tools/make-music.py` 로 다시 만들어요 (numpy scipy numba pyloudnorm · ffmpeg). 길이를 바꾸면 `js/sound.js` 의 `SONGS` 도 고쳐요. 경기 곡은 3.6초 도입부가 출발 신호와 딱 맞게 끝나야 해요
-- 숫자를 고치면 다시 재요: `node volt/tools/auto-race.js 100 1` (컴퓨터끼리 100판 · 차마다 1등 5~20번, 멈춘 차 0), `node volt/tools/auto-drive.js 16` (가상의 초보 · 익숙한 사람)
+- 숫자를 고치면 다시 재요: `node volt/tools/auto-race.js 100 1` (컴퓨터끼리 100판 · 차마다 1등 5~20번, 멈춘 차 0), `node volt/tools/auto-drive.js 16` (실력이 다른 가상의 사람 5명). 둘 다 끝에 `ridge` 를 붙이면 노을 산길을 재요
 - 화면 확인은 주소 끝에 `?test` 를 붙이면 `window.volt` 로 시간을 직접 넘길 수 있어요 (`volt.act.race()`, `volt.go(초)`)

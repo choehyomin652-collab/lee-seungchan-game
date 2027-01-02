@@ -1,8 +1,9 @@
 // 화면 없이 경기를 여러 판 돌려 기록을 재요
 //   node volt/tools/auto-race.js 100 1        보통 난이도 100판
-//   node volt/tools/auto-race.js 100 1 solo   차마다 혼자 달린 기록
-import { buildTrack } from '../js/track.js'; import city from '../data/track-city.js'; import { MACHINES } from '../data/machines.js'; import { Race, rng } from '../js/race.js'; import { DT } from '../js/drive.js';
-const n = +process.argv[2] || 100, lv = +(process.argv[3] ?? 1), solo = process.argv[4] === 'solo', T = buildTrack(city), t0 = Date.now(), f = (x) => x.toFixed(1).padStart(6);
+//   node volt/tools/auto-race.js 100 1 ridge        노을 산길에서 (아무것도 안 쓰면 밤 도시)
+//   node volt/tools/auto-race.js 100 1 ridge solo   차마다 혼자 달린 기록
+import { buildTrack } from '../js/track.js'; import { TRACKS } from '../data/tracks.js'; import { MACHINES } from '../data/machines.js'; import { Race, rng } from '../js/race.js'; import { DT } from '../js/drive.js';
+const n = +process.argv[2] || 100, lv = +(process.argv[3] ?? 1), solo = process.argv.includes('solo'), T = buildTrack(TRACKS.find((t) => process.argv.includes(t.id)) || TRACKS[0]), t0 = Date.now(), f = (x) => x.toFixed(1).padStart(6);
 if (solo) { for (const m of MACHINES) { const R = new Race({ T, grid: [m], level: lv, seed: 7 }); let g = 0; while (!R.done && g++ < 18000) R.step(); const e = R.evs.reduce((o, x) => (o[x.k] = (o[x.k] || 0) + 1, o), {}); console.log(m.name.padEnd(6, '　'), f(R.cars[0].fin), (R.cars[0].laps || []).map((x, i, a) => f(x - (a[i - 1] || 0))).join(' '), JSON.stringify(e)); } process.exit(); }
 const st = Object.fromEntries(MACHINES.map((m) => [m.id, { win: 0, pod: 0, sum: 0, time: 0, hit: 0, wall: 0, fall: 0, item: 0 }])); let lead = 0, stuck = 0, dnf = 0, last = []; const rnd = rng(99); let first = 0, lasts = 0;
 for (let k = 0; k < n; k++) {
