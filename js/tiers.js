@@ -115,7 +115,7 @@ function tierEmblem(i, cls) {
   const P = (pts) => pts.map(([x, y]) => `${f1(100 + x * s)} ${f1(120 + y * s)}`).join(" L"); // 보석은 (100,120) 기준 크기 s
   const spk = [[44, 50, 7], [160, 38, 6], [58, 148, 5], [148, 152, 6]].slice(0, D.spk).map(([x, y, r], k) => sparkle(x, y, r + (i >= 8 ? 2 : 0), k % 2 ? 0.7 : 0.95)).join("");
   const halo = D.halo ? `<circle cx="100" cy="104" r="${D.halo > 1 ? 66 : 58}" fill="none" stroke="${D.halo > 1 ? "#ffe08a" : T.gem}" stroke-width="${D.halo > 1 ? 3 : 2}" stroke-opacity=".55"/>${D.halo > 1 ? `<circle cx="100" cy="104" r="74" fill="none" stroke="#7fe4ff" stroke-width="1.5" stroke-opacity=".45" stroke-dasharray="3 6"/>` : ""}` : "";
-  return `<svg class="temb ${cls || ""}" viewBox="0 0 200 170" role="img" aria-label="${T.n}" style="--tg:${T.gem};--th:${T.hi};--te:${i === 8 ? "#1a0404" : T.c1}">
+  return `<svg class="temb ${cls || ""}" viewBox="${i ? "0 0 200 170" : "20 36 160 136"}" role="img" aria-label="${T.n}" style="--tg:${T.gem};--th:${T.hi};--te:${i === 8 ? "#1a0404" : T.c1}">
     <defs>${metalGrad(G + "u", T, D.sh, 1)}${metalGrad(G + "d", T, D.sh, 0)}${metalGrad(G + "xu", A, 1, 1)}${metalGrad(G + "xd", A, 1, 0)}
       <radialGradient id="${G}h" cx=".5" cy=".62" r=".5"><stop offset="0" stop-color="${T.gem}" stop-opacity="${D.glow}"/><stop offset=".6" stop-color="${T.gem}" stop-opacity="${(D.glow * 0.35).toFixed(2)}"/><stop offset="1" stop-color="${T.gem}" stop-opacity="0"/></radialGradient>
       <radialGradient id="${G}g" cx=".42" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity="${D.dull ? 0.5 : 1}"/><stop offset=".3" stop-color="${gc}"/><stop offset="1" stop-color="${T.c1}"/></radialGradient>
@@ -128,7 +128,7 @@ function tierEmblem(i, cls) {
     <path d="M${P([[0, -25], [21, 0], [0, 29], [-21, 0]])}Z" fill="url(#${G}g)" stroke="${T.hi}" stroke-width="1.2"/>
     <path d="M${P([[0, -25], [21, 0], [0, -6]])}Z" fill="#fff" opacity="${D.dull ? 0.12 : 0.35}"/><path d="M${P([[0, -25], [-21, 0], [0, -6]])}Z" fill="#fff" opacity="${D.dull ? 0.25 : 0.6}"/>
     <path d="M${P([[-21, 0], [0, 29], [0, 7]])}Z" fill="#000" opacity=".2"/><path d="M${P([[21, 0], [0, 29], [0, 7]])}Z" fill="#000" opacity=".34"/>
-    ${D.dull ? "" : sparkle(f1(100 - 7 * s), f1(108), 5 * s, 0.95)}${spk}
+    ${D.dull ? "" : sparkle(100 - 7 * s, 108, 5 * s, 0.95)}${spk}
   </svg>`;
 }
 // 영토 티어 배지: 문장 · 티어 이름 · 점수 · 다음 단계까지 막대 (시작 화면 카드 · 결과 화면 · 내 계정). 누르면 티어표

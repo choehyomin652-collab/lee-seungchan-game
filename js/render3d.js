@@ -1739,14 +1739,15 @@ function fitCamera() {
     for (const p of pts) { const v = p.clone().project(camera); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
     return { x0, x1, y0, y1 };
   };
+  const yb = H <= 430 ? -0.5 : -0.58; // 휴대폰은 상점이 화면을 더 차지해서 대기석이 가리지 않게 판을 조금 올려요
   for (let it = 0; it < 5; it++) {
     let lo = 4, hi = 150;
     for (let k = 0; k < 30; k++) {
       const mid = (lo + hi) / 2; place(mid); const b = bounds();
-      const xl = W / H > 1.2 ? 0.62 : 0.95; if (b.x0 >= -xl && b.x1 <= xl && b.y0 >= -0.58 && b.y1 <= 0.86) hi = mid; else lo = mid;
+      const xl = W / H > 1.2 ? 0.62 : 0.95; if (b.x0 >= -xl && b.x1 <= xl && b.y0 >= yb && b.y1 <= 0.86) hi = mid; else lo = mid;
     }
     place(hi); const b = bounds();
-    target.z -= ((b.y0 + b.y1) / 2 - 0.14) * 3;
+    target.z -= ((b.y0 + b.y1) / 2 - (yb + 0.86) / 2) * 3;
   }
   camBase = { pos: camera.position.clone() };
 }

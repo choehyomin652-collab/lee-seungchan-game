@@ -84,6 +84,8 @@ cv.addEventListener("pointerup", (e) => {
   tap(h, loc);
 });
 cv.addEventListener("pointercancel", () => { drag = null; pingUp(); });
+// 탭하자마자 뜬 설명 창의 "판매" 버튼까지 같은 탭으로 눌리지 않게, 뒤따라오는 클릭을 막아요
+cv.addEventListener("touchend", (e) => e.preventDefault());
 function overShop(e) { const r = $("shop").getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom + 20; }
 function carouselTap(x, y) {
   const C = S.car; if (!C) return;
@@ -169,16 +171,16 @@ function showUnit(u, foe) {
   $("info").innerHTML = `<div class="txt"><b style="color:var(${COST_COLOR[def.c]})">${def.n}</b> ${"★".repeat(u.star)} · ${def.c}코스트 · ${def.t.join(", ")}${foe ? " · <span style='color:var(--danger)'>상대</span>" : ""}<br>
     ${def.c === 5 && u.star >= 3 ? "<b style='color:var(--c5)'>전설!</b> " : ""}체력 ${Math.round(cl.hp * cf * sm * tuneOf(def).hp * legendOf(def, u.star).hp)} · 공격 ${Math.round(cl.ad * cf * sm * tuneOf(def).ad * legendOf(def, u.star).ad)} · 사거리 ${cl.rg}칸<br>스킬 <b>${SK[def.n] ? SK[def.n].s : cl.sk}</b>: ${skillText(def, u.star)}<br>무기 <b>${WEAPONS[def.n] ? WEAPONS[def.n].n : "없음"}</b>${its}</div>`;
   const P = human();
+  const row = document.createElement("div"); row.className = "cardrow";
   const sellable = !foe && S.sel && S.sel.w !== "i" && (S.sel.w === "n" ? shopOpen() : S.phase === "plan");
   if (sellable) {
     const b = document.createElement("button"); b.className = "sell";
     b.textContent = `판매 +${sellValue(u)}`;
     b.onclick = () => { sell(P, S.sel); S.sel = null; sfx("sell"); renderUI(); };
-    $("info").appendChild(b);
+    row.appendChild(b);
   }
   if (!foe) {
     // 카드 사진 바꾸기: 게임을 고칠 수 있는 사람이 올리면 모두에게, 아니면 내 기기에만 (photos.js)
-    const row = document.createElement("div"); row.className = "cardrow";
     const pick = document.createElement("button"); pick.className = "sell cardpick"; pick.textContent = "카드 사진 바꾸기";
     pick.onclick = () => { CARD_TARGET = u.d; $("cardfile").click(); };
     row.appendChild(pick);
@@ -291,7 +293,7 @@ function renderUI() {
   sb.hidden = !sq;
   if (sq && sb.dataset.k !== sq.i + ":" + sq.name) {
     sb.dataset.k = sq.i + ":" + sq.name;
-    sb.innerHTML = `<span>🔍 <b>${esc(sq.name)}</b> 배치 보는 중</span><span class="hint"><i class="sw" style="background:#e0483c"></i> 위쪽 빨간 칸 = ${esc(sq.name)} · <i class="sw" style="background:#3fbf7a"></i> 아래 = 우리 반</span><button type="button">닫기</button>`;
+    sb.innerHTML = `<span>${icoSvg("search")}<b>${esc(sq.name)}</b> 배치 보는 중</span><span class="hint"><i class="sw" style="background:#e0483c"></i> 위쪽 빨간 칸 = ${esc(sq.name)} · <i class="sw" style="background:#3fbf7a"></i> 아래 = 우리 반</span><button type="button">닫기</button>`;
     tapButton(sb.querySelector("button"), () => { S.scout = null; renderUI(); });
   }
   // 시너지: 켜진 것 먼저 (단계 숫자 중 닿은 건 밝게), 꺼진 건 접어 둘 수 있어요
@@ -317,7 +319,7 @@ function renderUI() {
     if (di == null) return `<div class="card empty"></div>`;
     const d = DEFS[di], oc = ownCount[di];
     return `<div class="card c${d.c}${oc ? (oc >= 2 ? " own two" : " own") : ""}${P.gold < d.c ? " poor" : ""}" data-i="${i}" style="--cc:var(${COST_COLOR[d.c]});${PORTRAIT[di] ? `background-image:url(${PORTRAIT[di]})` : ""}" role="button" tabindex="0">
-      <span class="tr${d.t.length >= 5 ? " many" : ""}">${d.t.map((t) => `<span>${t}</span>`).join("")}</span><div class="bar"><span>${d.n}</span><span class="cost">● ${d.c}</span></div></div>`;
+      <span class="tr${d.t.length >= 4 ? " many" : ""}">${d.t.map((t) => `<span>${t}</span>`).join("")}</span><div class="bar"><span>${d.n}</span><span class="cost">● ${d.c}</span></div></div>`;
   }).join("");
   $("shop").querySelectorAll(".card[data-i]").forEach((el) => {
     const go = () => humanBuy(+el.dataset.i);
@@ -344,7 +346,7 @@ function renderUI() {
   if (S.phase === "carousel") guide = "급식 줄: 체력이 낮은 반부터 하나씩 골라요. 내 차례가 오면 돌아가는 친구를 탭하세요. 친구는 아이템을 들고 있어요.";
   else if (S.phase === "plan") {
     const act = keys.filter((k) => traitLvl(k, cnt[k]) > 0); // 휴대폰에서 판을 가리지 않게 이름만 (설명은 왼쪽 특성을 누르면 나와요)
-    guide = act.length ? "적용 중: " + act.join(" · ") + " — 왼쪽 특성을 누르면 설명이 나와요" : S.type === "pve" ? "몬스터 라운드! 이기면 골드 구슬이 떨어져요. 친구를 탭해서 고르고 놓을 칸을 탭하세요." : "다른 반 이름을 누르면 그 반 배치를 정찰할 수 있어요. 시간이 끝나면 자동으로 전투가 시작돼요.";
+    guide = act.length ? "적용 중: " + act.join(" · ") + ". 왼쪽 특성을 누르면 설명이 나와요" : S.type === "pve" ? "몬스터 라운드! 이기면 골드 구슬이 떨어져요. 친구를 탭해서 고르고 놓을 칸을 탭하세요." : "다른 반 이름을 누르면 그 반 배치를 정찰할 수 있어요. 시간이 끝나면 자동으로 전투가 시작돼요.";
   } else if (S.phase === "wait") guide = "준비 완료! 다른 반이 준비를 마치면 전투가 시작돼요.";
   else guide = "전투 중… 친구를 탭하면 실시간 상태를 볼 수 있어요. 대기석 정리와 상점 구매는 지금도 할 수 있어요.";
   $("info").innerHTML = (S.stage === 1 && !(METER_OPEN && meterOn())) || S.phase === "carousel" ? `<div class="txt guide">${guide}</div>` : ""; // 피해량 표를 열어 두면 1단계 전투 안내는 빼요
@@ -373,6 +375,11 @@ $("bgclear").onclick = () => {
 $("gear").onclick = (e) => { e.stopPropagation(); const m = $("menu"); m.hidden = !m.hidden; $("gear").setAttribute("aria-expanded", String(!m.hidden)); };
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest(".mini")) { $("menu").hidden = true; $("gear").setAttribute("aria-expanded", "false"); } });
 $("qual").onclick = () => { HQ = !HQ; AUTOQ.done = true; try { localStorage.setItem(pkey("uri-hq"), HQ ? "1" : "0"); } catch (e) {} acctSettingsChanged(); resize(); renderUI(); toast(HQ ? "화질 높음: 빛 번짐·고해상도" : "화질 보통: 더 부드럽게 움직여요"); };
+document.addEventListener("keydown", (e) => { // Esc: 맨 위에 열린 창을 닫아요
+  if (e.key !== "Escape") return;
+  const b = ["#acctm .acx", "#chatclose", "#cardsclose", "#duelclose"].map((q) => document.querySelector(q)).find((x) => x && x.offsetParent);
+  if (b) b.click(); else if (!$("menu").hidden) $("gear").click();
+});
 document.addEventListener("keydown", (e) => {
   if (!S || !$("ov").hidden || !$("res").hidden || e.repeat) return;
   const k = e.key.toLowerCase();
