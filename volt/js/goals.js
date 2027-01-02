@@ -45,7 +45,7 @@ export const MAX = TRACKS.length * 9 + MISSIONS.length * MP;
 const ALL = Object.entries(LOOKS).flatMap(([k, a]) => a.filter((x) => x.need).map((x) => ({ ...x, kind: k }))).sort((a, b) => a.need - b.need);
 // 저장된 값을 읽어서 빠진 것을 채워요 (예전 저장도 그대로 이어져요)
 export function fix(S) {
-  const o = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : {}; S.bt = o(S.bt); S.md = o(S.md); S.ms = o(S.ms); S.look = o(S.look); S.cars = S.cars | 0;
+  const o = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : {}; S.bt = o(S.bt); S.md = o(S.md); S.ms = o(S.ms); S.look = o(S.look); S.cars = S.cars | 0; S.guide = S.guide | 0; S.guideN = S.guideN | 0;
   if (S.best > 0 && !S.bt.city) S.bt.city = S.best; delete S.best; // 예전에는 서킷이 하나였어요
   for (const t of TRACKS) { const m = Array.isArray(S.md[t.id]) ? S.md[t.id] : []; S.md[t.id] = [0, 1, 2].map((i) => Math.min(3, Math.max(0, m[i] | 0))); S.bt[t.id] = +S.bt[t.id] > 0 ? +S.bt[t.id] : 0; }
   if (!TRACKS.some((t) => t.id === S.track)) S.track = TRACKS[0].id; if (!(S.car >= 0 && S.car < MACHINES.length)) S.car = 0; if (!(S.lv >= 0 && S.lv < 3)) S.lv = 0; return S;

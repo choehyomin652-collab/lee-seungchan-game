@@ -80,7 +80,7 @@ export function stepCar(c, inp, T, go, ev) {
 export function drafts(cs) { for (const c of cs) { let on = false; if (c.v > 30 && c.fall <= 0 && c.spin <= 0) for (const o of cs) { if (o === c || o.fall > 0 || o.v < 25) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.cos(c.a) + dz * Math.sin(c.a), r = -dx * Math.sin(c.a) + dz * Math.cos(c.a); if (f > 4 && f < 34 && Math.abs(r) < 1.2 + f * .05) { on = true; break; } } c.draft = on ? Math.min(1.6, c.draft + DT) : Math.max(0, c.draft - DT * 1.6); } }
 // 차끼리 부딪힘: 옆으로 밀고, 뒤에서 받으면 앞차가 조금 빨라져요.
 // 겹친 만큼 한 번에 옮기면 순간이동처럼 보여서, 자리는 한 걸음에 MOVE 까지만 옮기고 나머지는 미는 속도로 풀어요
-const MOVE = .05, PUSH = 9;
+const MOVE = .05, PUSH = 9, TURN = 2.6;
 export function collide(cs, ev) {
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
     const a = cs[i], b = cs[j]; if (a.fall > 0 || b.fall > 0 || Math.abs(a.y - b.y) > 1.6) continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 25) continue;
@@ -89,6 +89,8 @@ export function collide(cs, ev) {
     const m = Math.min(MOVE, pen * .25); a.x -= nx * m * wa; a.z -= nz * m * wa; b.x += nx * m * wb; b.z += nz * m * wb;
     if (!side) { const R = s > 0 ? a : b, F = s > 0 ? b : a; if (R.v > F.v) { const d = R.v - F.v; R.v -= d * .6; F.v += d * .35; } // 뒤차는 옆으로 비켜나요
       const q = (r >= 0 ? 1 : -1) * (R === a ? -1 : 1), lx = -sa * q, lz = ca * q, k = Math.max(0, 2.2 - R.px * lx - R.pz * lz) * .4; R.px += lx * k; R.pz += lz * k; }
+    // 비스듬히 파고드는 중이면 두 차를 조금씩 나란하게 돌려요. 안 그러면 미는 힘보다 빨리 파고들어서 한참 겹쳐 보여요
+    const into = (Math.cos(b.a) * b.v - ca * a.v) * nx + (Math.sin(b.a) * b.v - sa * a.v) * nz; if (side && into < 0) { const g = Math.atan2(Math.sin(b.a - a.a), Math.cos(b.a - a.a)), t = Math.sign(g) * Math.min(TURN * DT, Math.abs(g) * .25); if (Math.abs(g) < 1.2) { a.a += t * wa * 2; b.a -= t * wb * 2; } }
     // 서로 멀어지는 속도가 모자란 만큼만 밀어요. 붙어 있는 동안 힘이 쌓여서 튕겨 나가지 않아요
     const go = (side ? 2.6 : .8) + Math.min(pen, .8) * 2.5, vn = (Math.cos(b.a) * b.v + b.px - Math.cos(a.a) * a.v - a.px) * nx + (Math.sin(b.a) * b.v + b.pz - Math.sin(a.a) * a.v - a.pz) * nz, k = clamp(go - vn, 0, 9); a.px -= nx * k * wa; a.pz -= nz * k * wa; b.px += nx * k * wb; b.pz += nz * k * wb; for (const c of [a, b]) { const p = Math.hypot(c.px, c.pz); if (p > PUSH) { c.px *= PUSH / p; c.pz *= PUSH / p; } } // 여럿이 끼어도 세게 튕기지 않게
     if (!(a.hitT > 0)) { ev('bump', a, b.i); a.hitT = .35; }

@@ -1,7 +1,7 @@
 // 여러 실력의 가상 운전자로 난이도를 재요: 손놓기, 아이템만, 초보(방향만, 늦게 반응), 익숙(드리프트 1단계), 고수(컴퓨터만큼)
 //   node volt/tools/auto-drive.js 16              모두
 //   node volt/tools/auto-drive.js 16 초보 0       초보를 쉬움(0)에서만. 끝에 ridge 를 붙이면 노을 산길
-// 좋은 상태: 쉬움에서 초보 3등 안팎, 손놓기는 초보보다 3등 넘게 뒤. 보통에서 초보 6~7등, 익숙 2~3등. 어려움에서 익숙 5~6등, 고수 3~5등
+// 좋은 상태: 쉬움에서 초보 3등 안팎, 손놓기는 초보보다 3등 넘게 뒤. 보통에서 초보 5등 안팎, 익숙 2등 안팎, 손놓기는 꼴찌. 어려움에서 익숙 5~6등, 고수 3~5등
 import { buildTrack } from '../js/track.js'; import { TRACKS } from '../data/tracks.js'; import { MACHINES } from '../data/machines.js'; import { Race, rng } from '../js/race.js'; import { level } from '../js/drive.js'; import { think, newBrain } from '../js/ai.js';
 const A = process.argv, T = buildTrack(TRACKS.find((t) => A.includes(t.id)) || TRACKS[0]), cl = (v, a, b) => v < a ? a : v > b ? b : v, av = (a) => a.reduce((x, y) => x + y, 0) / a.length, n = +A[2] || 16, KINDS = ['손놓기', '아이템만', '초보', '익숙', '고수'], KIND = KINDS.find((k) => A.includes(k)), LVS = KIND && /^[012]$/.test(A[4] || '') ? [+A[4]] : [0, 1, 2];
 for (const kind of KIND ? [KIND] : KINDS) for (const lv of LVS) {
