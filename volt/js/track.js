@@ -39,7 +39,8 @@ export function buildTrack(D) {
   smooth(main.hw, 9, true);
   // 지름길
   const A = D.alley, cr = []; for (let i = 0; i < A.line.length - 1; i++) { const g = (k) => A.line[clamp(k, 0, A.line.length - 1)], [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)]; for (let j = 0; j < 20; j++) { const t = j / 20, f = (q) => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t); cr.push([f(0), f(1)]); } } cr.push(A.line[A.line.length - 1]);
-  const alley = finish(resample(cr, false), false); alley.hw = alley.x.map(() => A.w / 2);
+  const alley = finish(resample(cr, false), false); alley.hw = alley.x.map((_, i) => { const e = Math.min(i, alley.n - 1 - i) * alley.ds, t = clamp((98 - e) / 40, 0, 1); return A.w / 2 + 2.2 * t * t * (3 - 2 * t); }); // 들어가고 나오는 곳은 넓어요
+  main.b = main.x.map(() => 0); alley.b = alley.x.map(() => 0); // 옆으로 1m 갈 때 바닥이 높아지는 정도
   const T = { data: D, main, alley, len: L, name: D.name, laps: D.laps, paths: [main, alley] };
   T.project = (path, x, z, hint, far = 14) => { // 가장 가까운 길 위의 점
     const n = path.n; let bi = hint | 0, bd = 1e9;
@@ -49,14 +50,20 @@ export function buildTrack(D) {
     return { i: bi, s: bi * path.ds + f, d: -dx * path.tz[bi] + dz * path.tx[bi] };
   };
   const p0 = T.project(main, alley.x[0], alley.z[0], 0, N), p1 = T.project(main, alley.x[alley.n - 1], alley.z[alley.n - 1], 0, N);
-  T.sIn = p0.s; T.sOut = p1.s; T.toMain = (sa) => lerp(T.sIn, T.sOut, clamp(sa / alley.len, 0, 1));
+  T.sIn = p0.s; T.sOut = p1.s; T.side = Math.sign(T.project(main, alley.x[45], alley.z[45], 0, N).d); // side: 지름길이 갈라지는 쪽 (왼쪽 -1)
   T.at = (path, s, d = 0) => { // 거리 s, 옆으로 d 인 곳의 위치
     const n = path.n; let q = s / path.ds; if (path.closed) q = ((q % n) + n) % n; else q = clamp(q, 0, n - 1.001); const i = Math.floor(q), t = q - i, j = path.closed ? (i + 1) % n : i + 1; let a = path.a[j] - path.a[i]; if (a > 3.2) a -= 2 * Math.PI; if (a < -3.2) a += 2 * Math.PI; a = path.a[i] + a * t;
-    return { x: lerp(path.x[i], path.x[j], t) - Math.sin(a) * d, z: lerp(path.z[i], path.z[j], t) + Math.cos(a) * d, y: lerp(path.y[i], path.y[j], t), a, k: lerp(path.k[i], path.k[j], t), hw: lerp(path.hw[i], path.hw[j], t), i };
+    return { x: lerp(path.x[i], path.x[j], t) - Math.sin(a) * d, z: lerp(path.z[i], path.z[j], t) + Math.cos(a) * d, y: lerp(path.y[i] + path.b[i] * d, path.y[j] + path.b[j] * d, t), a, k: lerp(path.k[i], path.k[j], t), hw: lerp(path.hw[i], path.hw[j], t), i };
   };
-  // 골목 높이는 이어지는 큰길과 같게 (이 트랙에서는 모두 0)
-  alley.y = alley.x.map((_, i) => { const t = i / (alley.n - 1); return lerp(T.at(main, T.sIn).y, T.at(main, T.sOut).y, t); });
-  T.height = (path, s) => { const n = path.n; let q = s / path.ds; if (path.closed) q = ((q % n) + n) % n; else q = clamp(q, 0, n - 1.001); const i = Math.floor(q), j = path.closed ? (i + 1) % n : i + 1; return lerp(path.y[i], path.y[j], q - i); };
+  T.height = (path, s, d = 0) => { const n = path.n; let q = s / path.ds; if (path.closed) q = ((q % n) + n) % n; else q = clamp(q, 0, n - 1.001); const i = Math.floor(q), j = path.closed ? (i + 1) % n : i + 1; return lerp(path.y[i] + path.b[i] * d, path.y[j] + path.b[j] * d, q - i); };
+  // 지름길이 큰길과 겹치는 곳은 바닥 높이(y, b)도 달린 거리(m)도 큰길과 똑같고, 그 사이는 고르게 이어요. 안 그러면 한쪽 바닥이 떠서 차와 화면을 덮어요
+  { const n = alley.n, q = alley.x.map((x, i) => T.project(main, x, alley.z[i], 0, N)), on = (i) => Math.abs(q[i].d) < main.hw[q[i].i] + alley.hw[i] + 2; let i0 = 0, i1 = n - 1; while (on(i0 + 1)) i0++; while (on(i1 - 1)) i1--;
+    alley.y = []; alley.m = []; const set = (i) => { const s = q[i].s, g = (T.height(main, s + 2) - T.height(main, s - 2)) / 4; alley.y[i] = T.height(main, s); alley.m[i] = s; alley.b[i] = -g * Math.sin(alley.a[i] - main.a[q[i].i]); };
+    for (let i = 0; i < n; i++) if (i <= i0 || i >= i1) set(i); for (let i = i0 + 1; i < i1; i++) { const t = (i - i0) / (i1 - i0); alley.y[i] = lerp(alley.y[i0], alley.y[i1], t); alley.m[i] = lerp(alley.m[i0], alley.m[i1], t); alley.b[i] = alley.b[i0] * Math.max(0, 1 - (i - i0) / 12) + alley.b[i1] * Math.max(0, 1 - (i1 - i) / 12); }
+    for (let k = 0; k < 40; k++) for (let i = i0 + 1; i < i1; i++) if (Math.min(i - i0, i1 - i) < 14) alley.y[i] = (alley.y[i - 1] + 2 * alley.y[i] + alley.y[i + 1]) / 4; }
+  { const g = []; for (let i = Math.max(0, Math.floor(T.sIn - 10)); i < T.sIn + 130; i++) { const j = i % N, x = main.x[j] - main.tz[j] * main.hw[j] * T.side, z = main.z[j] + main.tx[j] * main.hw[j] * T.side, q = T.project(alley, x, z, 0, alley.n); if (Math.abs(q.d) < alley.hw[q.i]) g.push(i * main.ds); } T.gap = [g[0], g[g.length - 1]]; } // 지름길 입구로 큰길 벽이 열린 곳
+  T.toMain = (sa) => { const q = clamp(sa / alley.ds, 0, alley.n - 1.001), i = Math.floor(q); return lerp(alley.m[i], alley.m[i + 1], q - i); };
+  T.toAlley = (s) => { let a = 0, b = alley.n - 1; while (b - a > 1) { const k = (a + b) >> 1; alley.m[k] <= s ? a = k : b = k; } return (a + clamp((s - alley.m[a]) / (alley.m[b] - alley.m[a] || 1), 0, 1)) * alley.ds; };
   T.isOpen = (path, s) => path === main && s > D.open[0] && s < D.open[1];
   T.isRough = (path, s, d) => path === main && D.rough.some((r) => s > r[0] && s < r[1] && d > r[2] && d < r[3]);
   T.isWater = (path, s) => path === alley && s / alley.len > A.water[0] && s / alley.len < A.water[1];

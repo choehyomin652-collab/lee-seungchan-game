@@ -27,7 +27,7 @@ export function stepItems(R) {
   R.traps = R.traps.filter((t) => { t.t -= DT; if (t.arm > 0) t.arm -= DT; else for (const c of cars) { const dx = c.x - t.x, dz = c.z - t.z; if (dx * dx + dz * dz < 3.2 && Math.abs(c.y - t.y) < 1.2 && c.fall <= 0) { hurt(c, 'trap', ev); ev('zap', c); return false; } } return t.t > 0; });
   R.drones = R.drones.filter((d) => {
     d.t -= DT; d.prog += 52 * DRONE_V * DT; const t = d.to >= 0 ? cars[d.to] : null; if (t) { d.d += (t.d - d.d) * Math.min(1, DT * 3); const gap = t.prog - d.prog, eta = gap / Math.max(8, 52 * DRONE_V - t.v); if (eta < 2 && eta > 0) { if (t.warn <= 0) ev('warn', t); t.warn = .2; } }
-    const s = ((d.prog % T.len) + T.len) % T.len, al = t && t.path === 1 && s > T.sIn && s < T.sOut, p = al ? T.at(T.alley, (s - T.sIn) / (T.sOut - T.sIn) * T.alley.len, d.d) : T.at(T.main, s, d.d); d.x = p.x; d.z = p.z; d.y = p.y + 1; d.a = p.a;
+    const s = ((d.prog % T.len) + T.len) % T.len, al = t && t.path === 1 && s > T.sIn && s < T.sOut, p = al ? T.at(T.alley, T.toAlley(s), d.d) : T.at(T.main, s, d.d); d.x = p.x; d.z = p.z; d.y = p.y + 1; d.a = p.a;
     if (t && d.prog >= t.prog - 3) { if (!t.fin) hurt(t, 'drone', ev, d.by); ev('boom', t); return false; } return d.t > 0;
   });
 }
