@@ -85,7 +85,7 @@
   </div>
 </div>
 <div class="overlay" id="rotate">
-  <div class="ov-box"><h1>가로로 돌려주세요</h1><p>이 게임은 가로 화면에 맞춰져 있어요.</p><button class="go" id="rotok">그래도 세로로 하기</button></div>
+  <div class="ov-box"><h1>가로로 돌려 주세요</h1><p>이 게임은 가로 화면에 맞춰져 있어요.</p><button class="go" id="rotok">그래도 세로로 하기</button></div>
 </div>
 <div class="overlay" id="ov">
   <div class="ov-box title">
@@ -101,7 +101,7 @@
         <h2 class="nethead">친구와 같이 하기</h2>
         <div class="netrow"><label for="netname">내 이름</label><input id="netname" maxlength="8" autocomplete="nickname" placeholder="예: 예균"></div>
         <div class="netrow"><label for="netcode">방 코드</label><input id="netcode" maxlength="12" autocomplete="off"></div>
-        <p class="netguide">친구들과 같은 방 코드를 쓰면 한 방에 모여요. 친구는 게임 주인이 공유 메뉴에서 이메일로 초대한 claude.ai 계정으로 로그인해서 열어야 해요. 링크만 받아서는 방에 못 들어와요.</p>
+        <p class="netguide">친구들과 같은 방 코드를 쓰면 한 방에 모여요. 먼저 게임 주인이 공유 메뉴에서 친구를 이메일로 초대해요. 친구는 초대받은 claude.ai 계정으로 로그인해서 열어야 해요. 링크만 받아서는 방에 못 들어와요.</p>
         <button class="go" id="netjoin">방 들어가기</button>
         <div class="netlobby" id="netlobby" hidden><ul class="netlist" id="netlist"></ul><p class="netmsg" id="netmsg"></p><button class="go" id="netstart" hidden>게임 시작</button><button class="linkbtn" id="netchat" hidden>채팅</button></div>
         <button class="linkbtn" id="netback">뒤로</button>
@@ -189,7 +189,7 @@
     if (document.getElementById("appupd")) return;
     const b = document.createElement("div"); b.id = "appupd";
     b.style.cssText = "position:fixed;z-index:9999;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:999px;background:rgba(18,20,44,.94);border:1px solid #ffd36b;color:#fff;font:600 14px/1.2 sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45)";
-    b.innerHTML = '<span>✨ 새 버전이 나왔어요!</span><button style="border:0;border-radius:999px;padding:7px 14px;background:#ffd36b;color:#2a1a00;font:700 14px sans-serif">업데이트</button><button aria-label="닫기" style="border:0;background:none;color:#aab;font:700 16px sans-serif;padding:4px 6px">✕</button>';
+    b.innerHTML = '<span>새 버전이 나왔어요!</span><button style="border:0;border-radius:999px;padding:7px 14px;background:#ffd36b;color:#2a1a00;font:700 14px sans-serif">업데이트</button><button aria-label="닫기" style="border:0;background:none;color:#aab;font:700 16px sans-serif;padding:4px 6px">✕</button>';
     const [go, x] = b.querySelectorAll("button");
     go.onclick = () => location.reload(); x.onclick = () => b.remove(); // 게임 중이면 원할 때 누르면 돼요
     document.body.appendChild(b);

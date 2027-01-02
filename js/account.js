@@ -26,6 +26,13 @@ try { ACCT.cur = localStorage.getItem("uri-acct") || null; } catch (e) {}
 const pkey = (k) => (ACCT.cur ? `uri@${ACCT.cur}:${k.slice(4)}` : k);
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+// 글자 옆 작은 아이콘 (기기마다 다르게 보이는 이모지 대신)
+const ICO = {
+  trophy: "M7 4h10v5a5 5 0 0 1-10 0zM7 5H4v1.5A3.5 3.5 0 0 0 7 10M17 5h3v1.5a3.5 3.5 0 0 1-3 3.5M12 14v4M8 20.5h8",
+  cloud: "M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.6 4.7 4.7 0 0 1 17 18M12 20v-8M9 14.5l3-3 3 3",
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20",
+};
+const icoSvg = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
 const SYNC_KEYS = ["uri-record", "uri-best-place", "uri-net-name", "uri-mute", "uri-hq"]; // 서버에 같이 올리는 것 (카드 사진은 빼고)
 
 // ---------- 레벨 · 칭호 ----------
@@ -204,8 +211,8 @@ function renderAcctChip() {
   if (p) {
     const L = levelOf(p.xp), T = p.tot;
     el.innerHTML = `<div class="achd">${avatarHtml(p.av, "big")}<span class="acn"><b>${esc(p.name)}</b><small>Lv.${L.lv} · ${esc(p.title)}</small></span><button class="acbtn" id="acopen" type="button">내 계정</button></div>
-      ${ACCT.server && !ACCT.fb.auth.currentUser ? `<button class="acbtn gold lbbtn" id="acmove" type="button">☁️ 계정을 서버로 옮기기 (비밀번호 한 번 입력)</button>` : ""}
-      <button class="acbtn lbbtn" id="aclive" type="button">🏆 실시간 랭킹</button>
+      ${ACCT.server && !ACCT.fb.auth.currentUser ? `<button class="acbtn gold lbbtn" id="acmove" type="button">${icoSvg("cloud")}계정을 서버로 옮기기 (비밀번호 한 번 입력)</button>` : ""}
+      <button class="acbtn lbbtn" id="aclive" type="button">${icoSvg("trophy")}실시간 랭킹</button>
       <div class="acxp"><span>경험치</span><span>${L.cur} / ${L.need}</span><span class="xpline"><i style="width:${Math.round((L.cur / L.need) * 100)}%"></i></span></div>
       <div class="acgrid">${stat(T.g, "판")}${stat(T.w, "1등")}${stat(T.t4, "4등 안")}${stat(T.g ? (T.sum / T.g).toFixed(1) : "-", "평균 등수")}</div>
       ${rankBadge(rec.pts)}${recentHtml}`;
@@ -214,7 +221,7 @@ function renderAcctChip() {
     const n = G.length, avg = n ? (G.reduce((s, g) => s + g.pl, 0) / n).toFixed(1) : "-";
     el.innerHTML = `<div class="achd"><span class="av big guest">${GUEST_SVG}</span><span class="acn"><b>손님</b><small>로그인하면 레벨 · 칭호 · 전적이 쌓여요</small></span></div>
       <div class="acbtns"><button class="acbtn gold" id="aclogin" type="button">로그인</button><button class="acbtn" id="acsignup" type="button">계정 만들기</button></div>
-      <button class="acbtn lbbtn" id="aclive" type="button">🏆 실시간 랭킹</button>
+      <button class="acbtn lbbtn" id="aclive" type="button">${icoSvg("trophy")}실시간 랭킹</button>
       ${n ? `<div class="acgrid">${stat(n, "판")}${stat(G.filter((g) => g.pl === 1).length, "1등")}${stat(G.filter((g) => g.pl <= 4).length, "4등 안")}${stat(avg, "평균 등수")}</div>` : ""}
       ${rankBadge(rec.pts)}${recentHtml}`;
     tapButton($("aclogin"), () => showLogin("in"));
@@ -226,9 +233,20 @@ function renderAcctChip() {
 }
 function acctModal(html) {
   let m = $("acctm");
-  if (!m) { m = document.createElement("div"); m.id = "acctm"; m.className = "acctm"; m.innerHTML = `<div class="acctbox" role="dialog" aria-modal="true" aria-label="내 계정"></div>`; document.body.appendChild(m); m.onclick = (e) => { if (e.target === m) m.hidden = true; }; }
-  m.querySelector(".acctbox").innerHTML = `<button class="acx" aria-label="닫기">✕</button>` + html; m.hidden = false;
-  m.querySelector(".acx").onclick = () => (m.hidden = true);
+  if (!m) { m = document.createElement("div"); m.id = "acctm"; m.className = "acctm"; m.innerHTML = `<div class="acctbox" tabindex="-1" role="dialog" aria-modal="true" aria-label="내 계정"></div>`; document.body.appendChild(m); m.hidden = true;
+    m.onclick = (e) => { if (e.target === m) m.close(); };
+    m.close = () => { m.hidden = true; const o = m.opener.isConnected ? m.opener : $(m.opener.id); if (o) o.focus(); }; // 카드가 다시 그려졌으면 같은 이름의 새 버튼으로
+    m.onkeydown = (e) => { // Tab 이 창 밖(뒤의 시작 화면)으로 나가지 않게
+      if (e.key !== "Tab") return;
+      const f = [...m.querySelectorAll("button:not(:disabled), input, summary")].filter((x) => x.offsetParent), a = e.shiftKey ? f[0] : f[f.length - 1];
+      if (document.activeElement === a || (e.shiftKey && document.activeElement === m.firstChild)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
+    }; }
+  const box = m.querySelector(".acctbox");
+  if (m.hidden) m.opener = document.activeElement;
+  box.innerHTML = `<button class="acx" aria-label="닫기">✕</button>` + html; m.hidden = false;
+  box.setAttribute("aria-label", box.querySelector("h2").textContent);
+  m.querySelector(".acx").onclick = m.close;
+  box.focus({ preventScroll: true });
   return m;
 }
 const modeNote = () => (ACCT.server ? "어느 기기에서나 같은 아이디로 로그인할 수 있어요." : "지금은 이 기기 안에서만 쓰는 계정이에요 (계정 서버가 아직 연결되지 않았어요).");
@@ -249,7 +267,7 @@ function showLogin(tab, preId) {
     </form>
     <p class="acnote">${modeNote()} 비밀번호는 잊어버리면 찾을 수 없으니 꼭 기억해 두세요.</p>`);
   m.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => showLogin(b.dataset.tab)));
-  if (preId) { $("acid").value = preId; $("acerr").textContent = ""; $("acpw").focus(); m.querySelector(".acnote").textContent = "계정 서버가 생겼어요! 비밀번호를 한 번 입력하면 이 기기의 기록이 서버로 옮겨지고, 다른 기기에서도 로그인 · 랭킹에 올라가요."; }
+  if (preId) { $("acid").value = preId; $("acerr").textContent = ""; $("acpw").focus(); m.querySelector(".acnote").textContent = "계정 서버가 생겼어요! 비밀번호를 한 번 입력하면 이 기기의 기록이 서버로 옮겨지고, 다른 기기에서도 로그인할 수 있고 랭킹에도 올라가요."; }
   if (tab === "up") bindAvPicker(m, (n) => (av = n));
   $("acform").onsubmit = async (e) => {
     e.preventDefault();
@@ -271,7 +289,7 @@ function showProfile() {
     <div class="actitles">${TITLES.map((t) => { const ok = t.ok(p); return `<button data-title="${esc(t.n)}" class="${t.n === p.title ? "on" : ""}" ${ok ? "" : "disabled"} title="${esc(t.how)}">${esc(t.n)}${ok ? "" : `<small>${esc(t.how)}</small>`}</button>`; }).join("")}</div>
     <details><summary>닉네임 · 대표 캐릭터 바꾸기</summary>
       <label>닉네임 <input id="acname" maxlength="8" value="${esc(p.name)}"></label>${avPicker(p.av)}<button class="go" id="acsave">저장</button></details>
-    <button class="linkbtn" id="acrank">🏆 실시간 랭킹 보기</button>
+    <button class="linkbtn" id="acrank">${icoSvg("trophy")}실시간 랭킹 보기</button>
     <p class="acnote">${modeNote()}</p>
     <button class="linkbtn" id="acout">로그아웃 (다른 계정으로 바꾸기)</button>`);
   let av = p.av;
