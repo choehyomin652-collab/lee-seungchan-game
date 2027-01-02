@@ -95,7 +95,7 @@ export class UI {
     const mine = e.i === R.me, n = e.i >= 0 ? R.cars[e.i].m.name : '';
     if (e.k === 'count') this.big(e.v, false, 1); if (e.k === 'go') this.big('출발', true, .9); if (!mine) { if (e.k === 'use' && e.v === 'jam' && R.cars[e.i].prog < R.cars[R.me].prog) this.toast(`${n}${/[가-힣]/.test(n) && (n.charCodeAt(n.length - 1) - 44032) % 28 ? '이' : '가'} 전파를 방해했어요`, true); return; }
     if (e.k === 'lap') { if (e.v === this.T.laps - 1) this.big('마지막 바퀴', true, 1.6); const l = R.cars[R.me].laps; this.toast(`${e.v}바퀴 ${clock(l[l.length - 1] - (l[l.length - 2] || 0))}`, false, 2.4); }
-    if (e.k === 'warn') this.toast('뒤에서 추적 드론이 와요', true, 1.9); if (e.k === 'start') this.toast('출발 부스터 성공', false, 1.6); if (e.k === 'stall') this.toast('너무 일찍 눌렀어요', true, 1.6); if (e.k === 'block') this.toast('실드가 막았어요', false, 1.5); if (e.k === 'back') this.toast('마지막 확인 지점에서 다시 달려요', false, 1.8); if (e.k === 'finish') this.big('완주', true, 2);
+    if (e.k === 'jammed') this.toast('전파 방해! 잠깐 느려요', true, 2); if (e.k === 'warn') this.toast('뒤에서 추적 드론이 와요', true, 1.9); if (e.k === 'start') this.toast('출발 부스터 성공', false, 1.6); if (e.k === 'stall') this.toast('너무 일찍 눌렀어요', true, 1.6); if (e.k === 'block') this.toast('실드가 막았어요', false, 1.5); if (e.k === 'back') this.toast('마지막 확인 지점에서 다시 달려요', false, 1.8); if (e.k === 'finish') this.big('완주', true, 2);
   }
   frame(R, dt) {
     const c = R.cars[R.me], E = this.el, T = this.T; if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.toastE.hidden = true; if (this.bigT > 0 && (this.bigT -= dt) <= 0) E.big.hidden = true; if (this.hintT > 0 && (this.hintT -= dt) <= 0) E.hint.hidden = true;

@@ -3,7 +3,7 @@ export const DT = 1 / 60, SHOW = 1.5 * 3.6; // 계기판은 실제 속도의 1.5
 export const LV_T = [.8, 1.6, 2.6], LV_B = [0, .5, 1.0, 1.6], MIN_DRIFT = 150 / SHOW;
 const G = 30, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export function spec([sp, ac, co, gu], t = 1) { return { top: (52 + .5 * (sp - 3)) * t, tau: 2.2 - .22 * (ac - 3), lat: 32 + 1.5 * (co - 3), rec: 1 - .18 * (gu - 3), mass: 1 + .22 * (gu - 3) }; }
-export function newCar(m, i) { return { i, m, id: m.id, sp: spec(m.st, m.t), x: 0, z: 0, y: 0, vy: 0, a: 0, v: 0, st: 0, px: 0, pz: 0, path: 0, hint: 0, s: 0, d: 0, prog: 0, lap: 0, slip: 0, drift: 0, charge: 0, boost: 0, bmul: 1.3, air: 0, spin: 0, slow: 0, jam: 0, shield: 0, safe: 0, fall: 0, bump: 0, stall: 0, back: 0, item: null, roll: 0, rank: i + 1, fin: 0, mul: 1, rough: false, water: false, warn: 0, draft: 0, maxp: 0, rail: false, lastS: 0, idle: 0 }; }
+export function newCar(m, i) { return { i, m, id: m.id, sp: spec(m.st, m.t), x: 0, z: 0, y: 0, vy: 0, a: 0, v: 0, st: 0, px: 0, pz: 0, path: 0, hint: 0, s: 0, d: 0, prog: 0, lap: 0, slip: 0, drift: 0, charge: 0, boost: 0, bmul: 1.3, air: 0, spin: 0, slow: 0, jam: 0, shield: 0, safe: 0, fall: 0, bump: 0, stall: 0, back: 0, item: null, roll: 0, rank: i + 1, fin: 0, mul: 1, rough: false, water: false, warn: 0, draft: 0, maxp: 0, rail: false, lastS: 0, idle: 0, cut: 0 }; }
 export const level = (c) => c.charge >= LV_T[2] ? 3 : c.charge >= LV_T[1] ? 2 : c.charge >= LV_T[0] ? 1 : 0;
 export function giveBoost(c, t, mul = 1.3) { c.boost = Math.max(c.boost, t); c.bmul = Math.max(c.boost > t ? c.bmul : 0, mul); }
 export function place(c, T, path, s, d) { const p = T.at(T.paths[path], s, d); c.path = path; c.hint = p.i; c.x = p.x; c.z = p.z; c.y = p.y; c.vy = 0; c.a = p.a; c.s = s; c.d = d; c.lastS = path ? T.toMain(s) : s; c.px = c.pz = 0; c.slip = 0; c.drift = 0; c.charge = 0; }
@@ -32,16 +32,20 @@ export function stepCar(c, inp, T, go, ev) {
   // 운전 도우미 (내 차만, 쉬움과 보통): 직접 운전하는 동안만 도와주고, 2초 넘게 손을 놓고 있으면 꺼져요
   c.idle = Math.abs(want) > .06 || c.drift ? 0 : c.idle + dt;
   if (inp.help && !c.drift && gnd && go) {
-    const P = T.paths[c.path], H = inp.help, on = clamp(2.2 - c.idle, 0, 1), at = (k) => P.a[P.closed ? (c.hint + k) % P.n : Math.min(P.n - 1, c.hint + k)], dif = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-    if (Math.abs(c.st) < .06) { const e = dif(at(6) - c.a); if (Math.abs(e) < .6) w += e * H.pull * on; } // 손을 떼면 길 방향으로 바로 서요
+    let P = T.paths[c.path], h = c.hint, d = c.d; const H = inp.help, on = clamp(2.2 - c.idle, 0, 1);
+    // 갈림길에서 지름길 쪽으로 꺾으면 도우미도 지름길로 데려다줘요. 반대로 꺾으면 그만둬요
+    if (c.path ? c.s > 70 : c.s < T.sIn - 50 || c.s > T.sIn + 70) c.cut = 0; else if (!c.path) { const q = T.project(T.alley, c.x, c.z, 0, T.alley.n), t = c.st * T.side; c.cut = t < -.3 ? 0 : t > .3 && Math.abs(q.d) < T.alley.hw[q.i] + 2 ? c.cut + dt : c.cut > .14 ? c.cut : 0; if (c.cut > .14) { P = T.alley; h = q.i; d = q.d; } }
+    const at = (k) => P.a[P.closed ? (h + k) % P.n : Math.min(P.n - 1, h + k)], dif = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (Math.abs(c.st) < .06) { const e = dif(at(6) - c.a - (c.cut > .14 ? clamp(d * .04, -.2, .2) : 0)); if (Math.abs(e) < .6) w += e * (c.cut > .14 ? 2.2 : H.pull) * on; } // 손을 떼면 길 방향으로 바로 서요
     else { const e = dif(c.a - at(Math.round(v * .32))); if (e * c.st > 0) w *= clamp(1 - (Math.abs(e) - .12) / .2, 1 - H.guard, 1); } // 너무 많이 꺾으면 덜 돌아가요
-    const f = c.d + Math.sin(c.a - P.a[c.hint]) * v * .5, o = Math.abs(f) - P.hw[c.hint] + 1.6; if (o > 0) w -= Math.sign(f) * Math.min(.55, o * .14) * H.wall * on; // 벽에 닿기 직전이면 안쪽으로 돌려 줘요
+    if (P !== T.paths[c.path] && c.s + v * .5 < T.gap[0]) { P = T.main; h = c.hint; d = c.d; } // 아직 입구 앞이면 큰길 벽부터 피해요
+    const f = d + Math.sin(c.a - P.a[h]) * v * .5, o = Math.abs(f) - P.hw[h] + 1.6; if (o > 0) w -= Math.sign(f) * Math.min(.55, o * .14) * H.wall * on; // 벽에 닿기 직전이면 안쪽으로 돌려 줘요
   }
   c.a += w * dt; c.w = w;
   const sl = c.drift ? c.drift * (.34 + .12 * c.st * c.drift) : c.st * .05; c.slip += (sl - c.slip) * (1 - Math.exp(-dt * 7));
   // 속도
   let cap = top0, tau = S.tau; const bo = c.boost > 0;
-  if (!bo) { cap *= c.drift ? .93 : 1 - (inp.help ? inp.help.loss : .17) * c.st * c.st * Math.min(1, v / 40); if (c.water) cap *= .55; else if (c.rough) cap *= .86; } else { cap = top0 * c.bmul; tau *= .5; }
+  if (!bo) { cap *= c.drift ? .93 : 1 - (inp.help ? inp.help.loss : .17) * c.st * c.st * Math.min(1, v / 40); if (c.water) cap *= .62; else if (c.rough) cap *= .86; } else { cap = top0 * c.bmul; tau *= .5; }
   if (c.draft > .6) cap *= 1 + .10 * Math.min(1, (c.draft - .6) * 2); if (c.jam > 0) cap *= .75; if (c.slow > 0) cap = Math.min(cap, top0 * .4); if (lock) cap = top0 * .25; if (c.stall > 0) cap = 0; if (inp.brake && !lock) cap = Math.min(cap, -6);
   if (!go) { c.v = 0; } else if (c.v < cap) c.v = Math.min(cap, c.v + (Math.max(cap, top0) * 1.15 - c.v) / tau * dt); else c.v = Math.max(cap, c.v - (inp.brake ? 34 : lock || c.slow > 0 ? 60 : 24) * dt);
   // 움직이기 (부딪혀 밀리는 힘은 금방 줄어요)
@@ -65,7 +69,7 @@ export function stepCar(c, inp, T, go, ev) {
     if (c.bump <= 0 && into > .05) { c.v *= 1 - .3 * clamp(into * 3.2, .35, 1); ev('wall', c, into); if (c.drift) { c.drift = 0; c.charge = 0; } } else c.v *= 1 - .35 * dt; c.bump = .5; c.scrape = .1;
   } else if (c.scrape > 0) c.scrape -= dt;
   // 높이: 길이 갑자기 낮아지면 떠올라요
-  const h = T.height(path, p.s), h1 = T.height(path, p.s + 1.2 * Math.cos(c.a - path.a[p.i])); c.vy -= G * dt; c.y += c.vy * dt;
+  const h = T.height(path, p.s, c.d), h1 = T.height(path, p.s + 1.2 * Math.cos(c.a - path.a[p.i]), c.d); c.vy -= G * dt; c.y += c.vy * dt;
   if (c.y <= h) { if (c.air > .25) ev('land', c, c.air); c.y = h; c.vy = (h1 - h) / 1.2 * c.v; c.air = 0; } else if (c.y > h + .04) c.air += dt;
   // 얼마나 왔는지
   const ms = c.path ? T.toMain(p.s) : p.s; let dp = ms - c.lastS; if (dp > T.len / 2) dp -= T.len; if (dp < -T.len / 2) dp += T.len; c.lastS = ms; c.prog += dp; if (c.prog > c.maxp) c.maxp = c.prog;
