@@ -1,11 +1,13 @@
 // 차 모델: 계산식으로 만든 서로 다른 차 8대 (tools/cars/ 에서 만들어요). 유리 · 카본 · 무늬 · 문 틈은 차를 만든 계산식(carpaint.js)으로 픽셀마다 정해서 가까이 봐도 또렷해요
 import * as T3 from '../lib/three.js';
 import { PAINT } from './carpaint.js';
-let META = null, BIN = null, NUM = null; const geo = {};
+let META = null, BIN = null, NUM = null, TIER = 0; const geo = {};
+// 차를 그리는 방식(TIER). 0: 칠을 픽셀마다 계산해서 가장 또렷해요. 1: 점마다 칠해 둔 색 + 주변 빛. 2: 빛까지 미리 칠해 둔 색이라 어떤 기기에서도 보여요.
+// 그래픽칩에 따라 0 이 아무 말 없이 안 그려지는 기기가 있어서, 시작할 때 checkCars 가 몰래 그려 보고 안 보이면 다음 방식으로 바꿔요
 export async function loadCars(base = '') { const [j, b] = await Promise.all([fetch(base + 'assets/cars.json').then((r) => r.json()), fetch(base + 'assets/cars.bin').then((r) => r.arrayBuffer())]); META = j; BIN = b; NUM = await new T3.TextureLoader().loadAsync(base + 'assets/num.png'); NUM.colorSpace = T3.SRGBColorSpace; NUM.anisotropy = 4; }
 function build(g, body) {
   const q = new Int16Array(BIN, g.p, g.n * 4), p = new Float32Array(g.n * 3); for (let i = 0; i < g.n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = q[i * 4 + k] / 8000;
-  const o = new T3.BufferGeometry(); o.setAttribute('position', new T3.BufferAttribute(p, 3)); o.setAttribute('normal', new T3.BufferAttribute(new Int8Array(BIN, g.nn, g.n * 4).filter((_, i) => i % 4 !== 3), 3, true));
+  const o = new T3.BufferGeometry(); o.setAttribute('position', new T3.BufferAttribute(p, 3)); const nq = new Int8Array(BIN, g.nn, g.n * 4), nf = new Float32Array(g.n * 3); for (let i = 0; i < g.n; i++) for (let k = 0; k < 3; k++) nf[i * 3 + k] = nq[i * 4 + k] / 127; o.setAttribute('normal', new T3.BufferAttribute(nf, 3)); // 3바이트씩 끊은 값은 못 읽는 기기가 있어요
   if (body) { o.setAttribute('e1', new T3.BufferAttribute(new Int16Array(BIN, g.e1, g.n * 2), 2, true)); } else o.setAttribute('mid', new T3.BufferAttribute(new Float32Array(new Uint8Array(BIN, g.m, g.n * 4).filter((_, i) => i % 4 === 0)), 1));
   o.setIndex(new T3.BufferAttribute(new Uint16Array(BIN, g.idx, g.i), 1)); return o;
 }
@@ -57,19 +59,55 @@ function partMat(m, U, look) {
   };
   M.customProgramCacheKey = () => 'part'; return M;
 }
+// ── 단순한 방식 (TIER 1 · 2) ──
+// 칠 계산식(GLSL)을 그대로 자바스크립트로 바꿔서 점마다 무슨 칠인지 정해요: 0 차 색 1 두 번째 색 2 줄무늬 3 카본 4 유리 5 구멍
+let PF = null; const cls = new WeakMap();
+function paintOf(o, m, i) {
+  if (cls.has(o)) return cls.get(o); PF ||= new Function('uCar', 'x', 'y', 'z', 'ex', 'au', 'let glass_, carb_, dark_, two_, st_, g1_, g2_, g3_; ' + PAINT.replace(/\bfloat /g, 'const ').replace(/\b(abs|min|max|sqrt|pow)\(/g, 'Math.$1(') + ' return [glass_, carb_, dark_, two_, st_];');
+  const P = o.attributes.position.array, E = o.attributes.e1.array, n = P.length / 3, r = new Uint8Array(n), A = m.st.a, M = [...m.st.am, ...m.st.b, ...m.st.bm], { abs, min, max } = Math;
+  for (let v = 0; v < n; v++) { const px = P[v * 3], py = P[v * 3 + 1], pz = P[v * 3 + 2], x = abs(px), [gl, cb, dk, tw, t] = PF(i, x, pz, py, E[v * 2] / 65534, E[v * 2 + 1] / 65534); let q = t - A[0]; if (A[3] > 0) q = ((q % A[3]) + A[3]) % A[3] - A[3] / 2; const k = M[3] < M[4] ? min(pz - M[3], M[4] - pz) : max(M[4] - pz, pz - M[3]), st = max(min(A[2] - abs(abs(q) - A[1]), x - M[0], py - M[1], M[2] - py, k), min(M[6] - abs(x - M[5]), py - M[7], pz - M[8], M[9] - pz)); r[v] = dk > 0 ? 5 : gl > 0 ? 4 : cb > 0 ? 3 : st > 0 ? 2 : tw > 0 ? 1 : 0; }
+  cls.set(o, r); return r;
+}
+function tint(o, pal, kind) { // 색을 점에 칠해요. 빛나는 부분(pal 의 네 번째 값)은 빛을 안 받는 재료로 따로 묶어요
+  const g = new T3.BufferGeometry(), P = o.attributes.position, N = o.attributes.normal, n = P.count, c = new Float32Array(n * 3), on = (v) => pal[kind[v]][3]; g.setAttribute('position', P); g.setAttribute('normal', N);
+  for (let v = 0; v < n; v++) { const q = pal[kind[v]], y = N.array[v * 3 + 1], k = TIER < 2 || q[3] ? 1 : .34 + .62 * Math.max(0, y) + .14 * Math.abs(N.array[v * 3 + 2]), h = TIER < 2 || q[3] ? 0 : .035 * Math.max(0, y) ** 3; for (let j = 0; j < 3; j++) c[v * 3 + j] = q[j] * k + h; }
+  g.setAttribute('color', new T3.BufferAttribute(c, 3)); const ix = o.index.array, a = [], b = []; for (let i = 0; i < ix.length; i += 3) (on(ix[i]) ? b : a).push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(a.concat(b)); g.addGroup(0, a.length, 0); g.addGroup(a.length, b.length, 1); return g;
+}
+function plain(G, i, look) {
+  const m = G.m, L = { ...m.lv, ...look }, k = (h, e = 0) => { const c = lin(h); return [c.r * (e || 1), c.g * (e || 1), c.b * (e || 1), e > 0]; }, flat = new T3.MeshBasicMaterial({ vertexColors: true, side: T3.DoubleSide }), mat = [TIER < 2 ? new T3.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .32, side: T3.DoubleSide }) : flat, flat], all = [];
+  const body = [k(L.base), k(L.two || L.base), k(L.stripe || '#F4F6F8'), k('#15171B'), k('#0E1116'), k('#050505')], part = [k('#15161A'), k(L.ring || L.base), k(L.rim || '#2A2D33'), k(L.lip || '#8B9099'), k('#55585E'), k(L.cal || '#D9A017'), k('#15171B'), k(L.led || '#7FE3FF', 2.5), k('#E6F2FF', 4), k('#FF2A30', 3), k(L.base), k('#0E1116')];
+  return { mat, geo: (o, isBody) => { const g = tint(o, isBody ? body : part, isBody ? paintOf(o, m, i) : o.attributes.mid.array); all.push(g); return g; }, dispose: () => { for (const g of all) g.dispose(); flat.dispose(); mat[0].dispose(); } };
+}
 // 차 한 대. r 은 앞 · 뒤 바퀴 반지름, flame 은 불꽃이 나오는 곳. hi 는 가까울 때, lo 는 멀 때와 바닥에 비칠 때
 export function makeCar(id, idx, { phys = true, look = {} } = {}) { // look: 꾸미기로 바꾼 색 값 (js/goals.js)
-  const G = geos(id), U = { uLamp: { value: 0 }, uTail: { value: 7 }, uGlow: { value: 1 }, uFade: { value: 1 }, uUp: { value: new T3.Vector3(0, 1, 0) } }, root = new T3.Group(), tilt = new T3.Group(), bm = bodyMat(G.m, idx, U, phys, look), pm = partMat(G.m, U, look), sets = {}; root.add(tilt);
+  const G = geos(id), U = { uLamp: { value: 0 }, uTail: { value: 7 }, uGlow: { value: 1 }, uFade: { value: 1 }, uUp: { value: new T3.Vector3(0, 1, 0) } }, root = new T3.Group(), tilt = new T3.Group(), easy = TIER ? plain(G, idx, look) : null, bm = easy ? easy.mat : bodyMat(G.m, idx, U, phys, look), pm = easy ? easy.mat : partMat(G.m, U, look), sets = {}, sh = (o, b) => easy ? easy.geo(o, b) : o; root.add(tilt);
   for (const l of ['hi', 'lo']) {
-    const g = new T3.Group(), ws = []; g.add(new T3.Mesh(G[l].body, bm), new T3.Mesh(G[l].parts, pm)); tilt.add(g);
-    for (const [k, loc] of [['wf', G[l].fl], ['wr', G[l].rl]]) for (const s of [-1, 1]) { const st = new T3.Group(), w = new T3.Mesh(G[l][k], pm); st.position.set(s * loc[0], loc[1], loc[2]); st.rotation.y = s > 0 ? Math.PI : 0; st.add(w); root.add(st); ws.push({ st, w, s, f: k === 'wf', l }); st.userData.l = l; }
+    const g = new T3.Group(), ws = [], wg = { wf: sh(G[l].wf), wr: sh(G[l].wr) }; g.add(new T3.Mesh(sh(G[l].body, true), bm), new T3.Mesh(sh(G[l].parts), pm)); tilt.add(g);
+    for (const [k, loc] of [['wf', G[l].fl], ['wr', G[l].rl]]) for (const s of [-1, 1]) { const st = new T3.Group(), w = new T3.Mesh(wg[k], pm); st.position.set(s * loc[0], loc[1], loc[2]); st.rotation.y = s > 0 ? Math.PI : 0; st.add(w); root.add(st); ws.push({ st, w, s, f: k === 'wf', l }); st.userData.l = l; }
     sets[l] = { g, ws };
   }
-  const car = { root, tilt, bm, pm, U, sets, spin: 0, lod: '', r: [G.hi.fl[1], G.hi.rl[1]], flame: G.m.fl };
+  const car = { root, tilt, U, sets, near: easy ? .5 : .04, spin: 0, lod: '', r: [G.hi.fl[1], G.hi.rl[1]], flame: G.m.fl };
   car.setLod = (l) => { // 카메라 0번 층 = 화면, 1번 층 = 바닥에 비치는 모습
     if (car.lod === l) return; car.lod = l; for (const q of ['hi', 'lo']) { const on = q === l; for (const o of [sets[q].g, ...sets[q].ws.map((w) => w.st)]) o.traverse((x) => { x.layers.disableAll(); if (on) x.layers.enable(0); if (q === 'lo') x.layers.enable(1); }); }
   };
   car.wheels = (run, steer) => { for (const q of ['hi', 'lo']) for (const w of sets[q].ws) { const rot = run / car.r[w.f ? 0 : 1] % 6.2832; w.w.rotation.x = w.s > 0 ? rot : -rot; if (w.f) w.st.rotation.y = (w.s > 0 ? Math.PI : 0) - steer * .34; } };
-  car.setLod('hi'); car.dispose = () => { bm.dispose(); pm.dispose(); }; return car;
+  car.setLod('hi'); car.dispose = () => { if (easy) return easy.dispose(); bm.dispose(); pm.dispose(); }; return car;
 }
 export const carMeta = (id) => META.find((m) => m.id === id);
+
+// ── 이 기기에서 차가 정말 보이는지 확인 ──
+// 작은 그림(48×32)에 몸통과 부품을 따로 그려서, 차가 차지한 칸 수와 밝기를 세요. 그리다가 꺼진 적이 여러 번 있으면 처음부터 단순한 방식으로 시작해요
+const KEY = 'volt-car', get = () => { try { return +localStorage.getItem(KEY) || 0; } catch { return 0; } }, put = (n) => { try { localStorage.setItem(KEY, n); } catch {} };
+export const report = { tier: 0, log: [] };
+function seen(r, env, phys, what) {
+  const W = 48, H = 32, s = new T3.Scene(), rt = new T3.WebGLRenderTarget(W, H), cam = new T3.PerspectiveCamera(30, W / H, .5, 40), car = makeCar('crimson', 0, { phys }), px = new Uint8Array(W * H * 4), old = r.getClearColor(new T3.Color()), oa = r.getClearAlpha(); let n = 0, sum = 0;
+  s.environment = env; s.environmentIntensity = 6; s.add(new T3.HemisphereLight(0, 0, 0), new T3.DirectionalLight(0, 0), car.root); car.U.uLamp.value = 0; car.U.uTail.value = 0; car.U.uGlow.value = 0; cam.position.set(5, 3, -7); cam.lookAt(0, .5, 0); const [b, p] = car.sets.hi.g.children; b.visible = what === 'body'; p.visible = !b.visible; for (const w of car.sets.hi.ws) w.st.visible = !b.visible;
+  r.setClearColor(0, 0); r.setRenderTarget(rt); r.clear(); r.render(s, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, px); r.setRenderTarget(null); r.setClearColor(old, oa); for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 127) { n++; sum += Math.max(px[i], px[i + 1], px[i + 2]); }
+  car.dispose(); rt.dispose(); const o = { n, lum: n ? Math.round(sum / n) : 0 }, ok = what === 'body' ? n > BODY[0] && o.lum > BODY[1] : n > PART[0] && o.lum > PART[1]; report.log.push(`${TIER}${phys ? 'p' : 's'} ${what} ${n}/${o.lum}${ok ? '' : ' X'}`); return ok;
+}
+const BODY = [120, 20], PART = [120, 14]; // 칸 수와 밝기. 잘 보이는 기기는 몸통 204칸 · 밝기 60 이상, 부품 202칸 · 45 이상이에요
+export function checkCars(r, env, phys) {
+  const was = get(); put(was + 1); TIER = was > 3 ? 2 : was > 1 ? 1 : 0; try { while (TIER < 2 && !(seen(r, env, phys, 'body') && seen(r, env, phys, 'part'))) TIER++; } catch (e) { console.error(e); TIER = 2; } put(was); report.tier = TIER; return TIER;
+}
+export const stumble = () => put(get() + 1), steady = () => { if (get() < 2) put(0); }; // 시작하자마자 그래픽이 꺼졌으면 세어 두고, 한동안 멀쩡하면 지워요
+export const forceTier = (n) => { TIER = report.tier = n; }; // 확인 도구용

@@ -64,6 +64,8 @@
 - 차 8대는 서로 다른 차종이에요 (사용자가 "같은 차체에 색깔만 바꾸지 말고"라고 했어요): 크림슨 프로토타입, 타이탄 머슬카, 블레이드 쐐기형, 섬광 오픈 스피드스터, 오로라 유선형, 그래파이트 랠리카, 하운드 클래식 GT, 번개 포뮬러. 실제 자동차 회사 차를 닮지 않게 (그릴 · 등 모양) 새로 디자인했어요
 - 차 모양은 `volt/tools/cars/` 에서 만들어요: `shape.py` 몸통 · 칠 · 구멍, `build.py` 바퀴와 부품, `cars.py` 번호와 색 → `PY=<bpy 있는 파이썬> sh volt/tools/cars/make.sh` 가 `assets/cars.bin` · `cars.json` · `num.png` · `js/carpaint.js` 를 다시 써요 (손으로 고치지 않아요). 칠 계산식은 `carpaint.js` 로 번역돼서 픽셀마다 정해져요. 첫 화면과 머신 사진은 `photos.sh`. 모양이나 색을 고치면 사진도 다시 만들어요
 - 차에 비친 빛은 `carmodel.js` 에서 밝기를 눌러요 (평평한 창문이 통째로 하얗게 번쩍이지 않게)
+- 기기마다 차가 꼭 보여야 해요 (다른 기기에서 차가 안 보인다는 말을 들었어요): `carmodel.js` 의 `checkCars` 가 시작할 때 차를 작은 그림에 그려 보고, 안 보이면 단순한 방식(`TIER` 0 → 1 → 2)으로 바꿔요. 차 셰이더를 고치면 세 방식 모두 확인해요. 그래픽이 꺼졌다 켜지면 `view.js` 의 `revive` 가 주변 빛을 다시 만들어요. 안 보인다는 기기가 있으면 주소 끝에 `?info` 를 붙인 화면을 찍어 달라고 해요
+- 차끼리 부딪힐 때 겹친 만큼 한 번에 옮기지 않아요 (순간이동처럼 보인다고 했어요): `drive.js` 의 `collide` 는 한 걸음에 `MOVE` 까지만 옮기고 나머지는 미는 속도(`PUSH` 까지)로 풀어요. 고치면 `node volt/tools/auto-hit.js 8 city` (그리고 `ridge`) 로 재요. 0.5m 넘게 튀는 것이 0번이어야 해요
 - 화면 글자를 바꾸면 `tools/make-fonts.py` 로 글꼴을 다시 만들어요 (쓰는 글자만 들어 있어요)
 - 새 파일을 더하면 `volt/sw.js` 의 `FILES` 에도 넣어요
 - 효과음은 `js/sound.js` 가 코드로 만들고, 배경음악은 `assets/race.mp3` · `menu.mp3` 예요. 곡은 `python volt/tools/make-music.py` 로 다시 만들어요 (numpy scipy numba pyloudnorm · ffmpeg). 길이를 바꾸면 `js/sound.js` 의 `SONGS` 도 고쳐요. 경기 곡은 3.6초 도입부가 출발 신호와 딱 맞게 끝나야 해요
